@@ -11,10 +11,10 @@ permissions:
 jobs:
   update_docs:
     runs-on: ubuntu-24.04
+    environment: automation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.BBOT_DOCS_UPDATER_PAT }}
           ref: dev
           persist-credentials: false
       - name: Install uv
@@ -24,13 +24,20 @@ jobs:
       - name: Generate docs
         run: |
           uv run --no-sync bbot/scripts/docs.py
+      - name: Mint a bls-bbot-automation token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ vars.BBOT_AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.BBOT_AUTOMATION_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Create or Update Pull Request
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.BBOT_DOCS_UPDATER_PAT }}
+          token: ${{ steps.app-token.outputs.token }}
+          sign-commits: true
           branch: update-docs
           base: dev
           title: "Automated Docs Update"
           body: "This is an automated pull request to update the documentation."
-          committer: blsaccess <info@blacklanternsecurity.com>
-          author: blsaccess <info@blacklanternsecurity.com>
