@@ -202,6 +202,13 @@ class nuclei(BaseModule):
 
         self.iserver = self.scan.config.get("interactsh_server", None)
         self.itoken = self.scan.config.get("interactsh_token", None)
+        # nuclei has no environment variable for the token, so it goes in a config file only the operator can read
+        self.interactsh_config = None
+        if self.itoken:
+            self.interactsh_config = self.scan.temp_dir / "nuclei-interactsh.yaml"
+            fd = os.open(self.interactsh_config, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                yaml.safe_dump({"interactsh-token": self.itoken}, f)
         self.retries = self.config.get("retries")
 
         if self.mode == "technology":
@@ -332,7 +339,6 @@ class nuclei(BaseModule):
             ("severity", "severity"),
             ("templates", "templates"),
             ("iserver", "iserver"),
-            ("itoken", "itoken"),
             ("tags", "tags"),
             ("etags", "etags"),
             ("exclude_severity", "exclude-severity"),
@@ -355,6 +361,9 @@ class nuclei(BaseModule):
 
         if self.etypes:
             command += ["-exclude-type", self.etypes]
+
+        if self.interactsh_config:
+            command += ["-config", self.interactsh_config]
 
         if self.scan.config.get("interactsh_disable") is True:
             self.info("Disabling interactsh in accordance with global settings")

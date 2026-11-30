@@ -1,3 +1,4 @@
+import os
 import json
 from urllib.parse import urlparse
 
@@ -13,6 +14,23 @@ class trajan(BaseModule):
         "description": "Scans GitHub, GitLab, Azure DevOps, Jenkins, and JFrog for misconfigurations using Praetorian's Trajan tool",
         "created_date": "2026-04-11",
         "author": "@N7WERA",
+    }
+
+    # every environment variable trajan reads credentials from
+    _credential_env_vars = {
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "GITLAB_TOKEN",
+        "GL_TOKEN",
+        "AZURE_DEVOPS_PAT",
+        "AZDO_PAT",
+        "JFROG_TOKEN",
+        "JENKINS_TOKEN",
+        "JENKINS_PASSWORD",
+        "JENKINS_USERNAME",
+        "JENKINS_USER",
+        "BITBUCKET_TOKEN",
+        "BB_TOKEN",
     }
 
     # Configuration options
@@ -153,9 +171,9 @@ class trajan(BaseModule):
         if len(path_parts) < 2:
             return
         repo_path = f"{path_parts[0]}/{path_parts[1]}"
-        command = ["trajan", "github", "scan", "--repo", repo_path, "-o", "json", "--token", self.github_token]
+        command = ["trajan", "github", "scan", "--repo", repo_path, "-o", "json"]
         self.verbose(f"Scanning GitHub {repo_path} with Trajan")
-        await self.execute_trajan(command, event)
+        await self.execute_trajan(command, event, {"GH_TOKEN": self.github_token})
 
     async def handle_gitlab(self, event, parsed, base_url, path_parts):
         if not self.gitlab_token:
@@ -164,9 +182,9 @@ class trajan(BaseModule):
         if len(path_parts) < 2:
             return
         repo_path = f"{path_parts[0]}/{path_parts[1]}"
-        command = ["trajan", "gitlab", "scan", "--project", repo_path, "-o", "json", "--token", self.gitlab_token]
+        command = ["trajan", "gitlab", "scan", "--project", repo_path, "-o", "json"]
         self.verbose(f"Scanning GitLab {repo_path} with Trajan")
-        await self.execute_trajan(command, event)
+        await self.execute_trajan(command, event, {"GITLAB_TOKEN": self.gitlab_token})
 
     async def handle_ado(self, event, parsed, base_url, path_parts):
         if not self.ado_token:
@@ -179,9 +197,9 @@ class trajan(BaseModule):
         project = path_parts[1]
         repo = path_parts[3]
         repo_path = f"{project}/{repo}"
-        command = ["trajan", "ado", "scan", "--org", org, "--repo", repo_path, "-o", "json", "--token", self.ado_token]
+        command = ["trajan", "ado", "scan", "--org", org, "--repo", repo_path, "-o", "json"]
         self.verbose(f"Scanning Azure DevOps {org}/{repo_path} with Trajan")
-        await self.execute_trajan(command, event)
+        await self.execute_trajan(command, event, {"AZURE_DEVOPS_PAT": self.ado_token})
 
     async def handle_jfrog(self, event, parsed, base_url, path_parts):
         if not self.jfrog_token:
@@ -196,11 +214,9 @@ class trajan(BaseModule):
             "--secrets",
             "-o",
             "json",
-            "--token",
-            self.jfrog_token,
         ]
         self.verbose(f"Scanning JFrog {base_url} with Trajan")
-        await self.execute_trajan(command, event, is_jfrog=True)
+        await self.execute_trajan(command, event, {"JFROG_TOKEN": self.jfrog_token}, is_jfrog=True)
 
     async def handle_jenkins(self, event, parsed, base_url, path_parts):
         if not self.jenkins_token and not (self.jenkins_username and self.jenkins_password):
@@ -214,15 +230,20 @@ class trajan(BaseModule):
                 command.extend(["--repo", path_parts[job_idx + 1]])
         except ValueError:
             pass
-        if self.jenkins_token:
-            command.extend(["--token", self.jenkins_token])
+        # trajan uses the password over the token when it has both
         if self.jenkins_username and self.jenkins_password:
-            command.extend(["--username", self.jenkins_username, "--password", self.jenkins_password])
+            credentials = {"JENKINS_USERNAME": self.jenkins_username, "JENKINS_PASSWORD": self.jenkins_password}
+        else:
+            credentials = {"JENKINS_TOKEN": self.jenkins_token}
         self.verbose(f"Scanning Jenkins {base_url} with Trajan")
-        await self.execute_trajan(command, event)
+        await self.execute_trajan(command, event, credentials)
 
-    async def execute_trajan(self, command, event, is_jfrog=False):
-        process = await self.run_process(command)
+    async def execute_trajan(self, command, event, credentials, is_jfrog=False):
+        # credentials go in the environment, where other local users can't read them as they can a command line.
+        # Inherited ones are dropped so trajan only ever sees what BBOT was configured with.
+        env = {k: v for k, v in os.environ.items() if k not in self._credential_env_vars}
+        env.update(credentials)
+        process = await self.run_process(command, env=env)
         if not process or not process.stdout:
             return
 

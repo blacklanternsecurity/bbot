@@ -1,5 +1,7 @@
 import io
+import os
 import json
+import pytest
 import shutil
 import zipfile
 import tarfile
@@ -1481,3 +1483,38 @@ class TestTrufflehog_CollapseDuplicatesRawText(ModuleTestBase):
         assert all(f.data.get("host") == "127.0.0.1" for f in findings), (
             f"findings must inherit the download host, got {[f.data.get('host') for f in findings]}"
         )
+
+
+@pytest.mark.asyncio
+async def test_trufflehog_deleted_forks_token_via_env():
+    """trufflehog gets its GitHub token from its environment, never from its command line, when scanning deleted forks."""
+    from bbot.scanner import Scanner
+
+    token = "test-deleted-forks-token"
+    scan = Scanner(
+        "github.com",
+        modules=["trufflehog"],
+        config={"modules": {"trufflehog": {"deleted_forks": True}, "github_org": {"api_key": token}}},
+    )
+    await scan._prep()
+    module = scan.modules["trufflehog"]
+
+    runs = []
+
+    async def fake_run_process_live(command, **kwargs):
+        runs.append(([str(c) for c in command], kwargs.get("env") or {}))
+        return
+        yield
+
+    module.run_process_live = fake_run_process_live
+    async for _ in module.execute_trufflehog("github-experimental", "https://github.com/blacklanternsecurity/bbot"):
+        pass
+
+    assert runs, "trufflehog was never run"
+    command, env = runs[0]
+    assert "github-experimental" in command
+    assert not any(arg.startswith("--token") for arg in command), f"--token on trufflehog's command line: {command}"
+    assert not any(token in arg for arg in command), f"token on trufflehog's command line: {command}"
+    assert env.get("GITHUB_TOKEN") == token
+    assert env.get("PATH") == os.environ.get("PATH"), "trufflehog didn't inherit the operator's environment"
+    await scan._cleanup()
