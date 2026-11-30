@@ -148,3 +148,42 @@ async def test_command(bbot_scanner):
             assert str(scan1.helpers.tools_dir) in path_parts
 
     await scan1._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_command_logging_redacts_secrets(bbot_scanner, caplog):
+    """Command lines BBOT logs never contain the values of sensitive config fields, unless redact_secrets is off."""
+    global_secret = "SECRET-INTERACTSH-1234"
+    module_secret = "SECRET-TRAJAN-5678"
+    failing = ["sh", "-c", "echo oops >&2; exit 1", "sh"]
+
+    scan = bbot_scanner(
+        config={"interactsh_token": global_secret, "modules": {"trajan": {"github_token": module_secret}}}
+    )
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+
+    # every command is logged as "run: ..." under -v / -d
+    await scan.helpers.run(["echo", f"--token={global_secret}", module_secret])
+    # a failing command with stderr is logged as a warning at the default level, by both run() and run_live()
+    await scan.helpers.run(failing + [f"--token={global_secret}", module_secret])
+    async for _ in scan.helpers.run_live(failing + [f"--token={global_secret}", module_secret]):
+        pass
+
+    assert "run: " in caplog.text
+    assert "Stderr for run(" in caplog.text
+    assert "Stderr for run_live(" in caplog.text
+    # the rest of each command is still logged
+    assert "--token=" in caplog.text
+    assert global_secret not in caplog.text
+    assert module_secret not in caplog.text
+    await scan._cleanup()
+
+    # with redaction turned off, the command is logged as-is
+    caplog.clear()
+    scan = bbot_scanner(config={"redact_secrets": False, "interactsh_token": global_secret})
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+    await scan.helpers.run(failing + [f"--token={global_secret}"])
+    assert f"--token={global_secret}" in caplog.text
+    await scan._cleanup()

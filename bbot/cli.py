@@ -327,7 +327,7 @@ async def _main():
         scan_name = str(scan.name)
 
         if not options.dry_run:
-            log.trace(f"Command: {' '.join(sys.argv)}")
+            log.trace(scan.helpers.redact(f"Command: {' '.join(sys.argv)}"))
 
             if stdin_is_tty():
                 # warn if any targets belong directly to a cloud provider

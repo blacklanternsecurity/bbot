@@ -228,6 +228,36 @@ class ConfigAwareHelper:
     def make_target(self, *targets, **kwargs):
         return BaseTarget(*targets, **kwargs)
 
+    def redact(self, text):
+        """
+        Mask the values of sensitive config fields (API keys, tokens, etc.) in text that's about to be logged.
+
+        Follows `redact_secrets`, the same setting that keeps them out of the scan's preset.yml.
+
+        Examples:
+            With `modules.trajan.github_token` set to `ghp_abc123`:
+            >>> self.helpers.redact("trajan github scan --token ghp_abc123")
+            'trajan github scan --token [REDACTED]'
+        """
+        secrets = getattr(self, "_redacted_values", None)
+        if secrets is None:
+            secrets = set()
+            if self.config.get("redact_secrets", True):
+                pending = [self.preset.core.secrets_only_config(dict(self.config))]
+                while pending:
+                    value = pending.pop()
+                    if isinstance(value, dict):
+                        pending.extend(value.values())
+                    elif isinstance(value, (list, tuple)):
+                        pending.extend(value)
+                    elif isinstance(value, str) and value:
+                        secrets.add(value)
+            # longest first, so a secret containing another one is masked whole
+            secrets = self._redacted_values = sorted(secrets, key=len, reverse=True)
+        for secret in secrets:
+            text = text.replace(secret, "[REDACTED]")
+        return text
+
     @property
     def config(self):
         return self.preset.config
