@@ -11,11 +11,13 @@ BBOT connects to hosts it doesn't trust and processes what they send back. We as
 - Code execution on the machine running BBOT
 - Reading or writing files OUTSIDE of the BBOT scan directory or a configured output folder
 - Sending the operator's API keys or other secrets somewhere they weren't meant to go, including a target steering a module's authenticated request to a host it controls
-- EXTREME availability attacks. For example, a single site crashing the scan reliably. 
+- A single site able to intentionally crash or kill the whole BBOT process
+
+An issue that only appears under extremely unusual non-default configuration may not be accepted as a vulnerability.
 
 ## What we treat as a bug (please open a normal issue)
 
-- A target hanging, slowing, crashing, or exhausting the memory of a scan against it
+- A target hanging or slowing a scan, or causing an error in one of its modules
 - A target making BBOT send requests outside the scan's scope, such as to internal hosts, when no secrets go with them
 - BBOT getting its own results wrong, such as false positives or a result attributed to the wrong request
 
@@ -31,5 +33,3 @@ BBOT connects to hosts it doesn't trust and processes what they send back. We as
 - **Target TLS certificates aren't verified by default** (`web.ssl_verify_target: false`), so anyone on the network path to a target can change what BBOT sees from it. BBOT's own infrastructure traffic, such as API calls and tool and wordlist downloads, is verified (`web.ssl_verify_infrastructure: true`).
 - **Presets and config are trusted input.** A preset can load modules from any directory (`module_dirs`) and set any option, so loading one means running its code. Only load presets you trust.
 - **External tools BBOT runs**, such as nuclei and trufflehog, are separate projects. Report bugs in them upstream.
-
-
