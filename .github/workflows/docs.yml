@@ -16,6 +16,7 @@ concurrency:
 jobs:
   publish_docs:
     runs-on: ubuntu-24.04
+    environment: automation
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,9 +50,16 @@ jobs:
         if: github.ref == 'refs/heads/dev'
         run: |
           uv run --no-sync mike deploy Dev
+      - name: Mint a bls-bbot-automation token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ vars.BBOT_AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.BBOT_AUTOMATION_PRIVATE_KEY }}
+          permission-contents: write
       - name: Publish docs
         env:
-          TOKEN: ${{ secrets.BBOT_DOCS_UPDATER_PAT }}
+          TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           git switch gh-pages
           git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
