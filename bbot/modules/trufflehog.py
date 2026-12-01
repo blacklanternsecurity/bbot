@@ -64,6 +64,9 @@ class trufflehog(BaseModule):
             for module_name in ("github", "github_codesearch", "github_org", "git_clone"):
                 module_config = self.scan.config.get("modules", {}).get(module_name, {})
                 api_key = module_config.get("api_key", "")
+                # the other module may hold a list of keys; trufflehog takes one
+                if isinstance(api_key, list):
+                    api_key = next((k for k in api_key if k), "")
                 if api_key:
                     self.github_token = api_key
                     break

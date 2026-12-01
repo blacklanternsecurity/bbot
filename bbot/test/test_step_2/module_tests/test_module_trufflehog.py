@@ -1486,15 +1486,19 @@ class TestTrufflehog_CollapseDuplicatesRawText(ModuleTestBase):
 
 
 @pytest.mark.asyncio
-async def test_trufflehog_deleted_forks_token_via_env():
-    """trufflehog gets its GitHub token from its environment, never from its command line, when scanning deleted forks."""
+@pytest.mark.parametrize(
+    "api_key", ["test-deleted-forks-token", ["test-deleted-forks-token", "test-deleted-forks-token-2"]]
+)
+async def test_trufflehog_deleted_forks_token_via_env(api_key):
+    """trufflehog gets its GitHub token from its environment, never from its command line, when scanning deleted forks.
+    A list-valued api_key gives it the first key."""
     from bbot.scanner import Scanner
 
     token = "test-deleted-forks-token"
     scan = Scanner(
         "github.com",
         modules=["trufflehog"],
-        config={"modules": {"trufflehog": {"deleted_forks": True}, "github_org": {"api_key": token}}},
+        config={"modules": {"trufflehog": {"deleted_forks": True}, "github_org": {"api_key": api_key}}},
     )
     await scan._prep()
     module = scan.modules["trufflehog"]

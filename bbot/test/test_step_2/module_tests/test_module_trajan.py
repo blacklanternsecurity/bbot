@@ -161,6 +161,13 @@ class TestTrajanGithub(ModuleTestBase):
         assert "CI" in finding.data["description"]
 
 
+class TestTrajanGithubBorrowedKeyList(TestTrajanGithub):
+    """A list-valued GitHub api_key borrowed from another module reaches trajan as its first key."""
+
+    config_overrides = {"modules": {"github_org": {"api_key": ["borrowed-key-1", "borrowed-key-2"]}}}
+    expected_env = {"GH_TOKEN": "borrowed-key-1"}
+
+
 class TestTrajanGitlab(ModuleTestBase):
     targets = ["https://gitlab.com/someorg/somerepo"]
     modules_overrides = ["trajan"]
