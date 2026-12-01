@@ -20,7 +20,7 @@ class Elastic(webhook):
             description="Elastic URL (e.g. https://localhost:9200/<your_index>/_doc)",
             sensitive=True,
         )
-        username: str = Field("elastic", description="Elastic username", sensitive=True)
+        username: str = Field("elastic", description="Elastic username")
         password: str = Field("bbotislife", description="Elastic password", sensitive=True)
         timeout: int = Field(10, description="HTTP timeout")
         ssl_verify: bool | None = Field(

@@ -88,7 +88,7 @@ class Nmap_XML(BaseOutputModule):
             "nmaprun",
             {
                 "scanner": "bbot",
-                "args": " ".join(sys.argv),
+                "args": self.helpers.redact(" ".join(sys.argv)),
                 "start": scan_start_time,
                 "startstr": scan_start_time_str,
                 "version": str(__version__),

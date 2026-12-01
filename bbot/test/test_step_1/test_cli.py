@@ -467,6 +467,39 @@ async def test_cli_args(monkeypatch, caplog, capsys, clean_default_config):
 
 
 @pytest.mark.asyncio
+async def test_cli_command_line_redacts_secrets(monkeypatch, caplog):
+    """BBOT logs its own command line with the values of sensitive config fields masked."""
+    monkeypatch.setattr(sys, "exit", lambda *args, **kwargs: True)
+    monkeypatch.setattr(os, "_exit", lambda *args, **kwargs: True)
+    caplog.set_level(logging.DEBUG, logger="bbot")
+
+    secret = "SECRET-CLI-TOKEN-1234"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "bbot",
+            "-y",
+            "-t",
+            "127.0.0.1",
+            "-n",
+            "test-cli-redact",
+            "-c",
+            "dns.disable=true",
+            f"modules.trajan.github_token={secret}",
+        ],
+    )
+    result = await cli._main()
+    assert result is True
+
+    assert "Command: " in caplog.text
+    assert "Ran BBOT " in caplog.text
+    # the rest of the command line is still logged
+    assert "modules.trajan.github_token=" in caplog.text
+    assert secret not in caplog.text
+
+
+@pytest.mark.asyncio
 async def test_cli_customheaders(monkeypatch, caplog, capsys):
     monkeypatch.setattr(sys, "exit", lambda *args, **kwargs: True)
     monkeypatch.setattr(os, "_exit", lambda *args, **kwargs: True)

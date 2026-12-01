@@ -228,6 +228,42 @@ class ConfigAwareHelper:
     def make_target(self, *targets, **kwargs):
         return BaseTarget(*targets, **kwargs)
 
+    def redact(self, text):
+        """
+        Mask the values of sensitive config fields (API keys, tokens, etc.) in text that's about to be logged.
+
+        Follows `redact_secrets`, the same setting that keeps them out of the scan's preset.yml.
+        A field left at its default isn't masked, since the default is public.
+
+        Examples:
+            With `modules.trajan.github_token` set to `ghp_abc123`:
+            >>> self.helpers.redact("trajan github scan --token ghp_abc123")
+            'trajan github scan --token [REDACTED]'
+        """
+        secrets = getattr(self, "_redacted_values", None)
+        if secrets is None:
+            secrets = set()
+            if self.config.get("redact_secrets", True):
+                # each value is walked beside its default, so one only matches the default at its own path
+                core = self.preset.core
+                pending = [(core.secrets_only_config(dict(self.config)), core.default_config)]
+                while pending:
+                    value, default = pending.pop()
+                    if value == default:
+                        continue
+                    if isinstance(value, dict):
+                        default = default if isinstance(default, dict) else {}
+                        pending.extend((v, default.get(k)) for k, v in value.items())
+                    elif isinstance(value, (list, tuple)):
+                        pending.extend((v, None) for v in value)
+                    elif isinstance(value, str) and value:
+                        secrets.add(value)
+            # longest first, so a secret containing another one is masked whole
+            secrets = self._redacted_values = sorted(secrets, key=len, reverse=True)
+        for secret in secrets:
+            text = text.replace(secret, "[REDACTED]")
+        return text
+
     @property
     def config(self):
         return self.preset.config

@@ -1,3 +1,4 @@
+import sys
 import xml.etree.ElementTree as ET
 
 from bbot.modules.base import BaseModule
@@ -91,3 +92,23 @@ class TestNmap_XML(ModuleTestBase):
 
         # Assert that all expected IPs were found
         assert found_ips == expected_ips
+
+
+class TestNmap_XMLRedactsSecrets(TestNmap_XML):
+    """output.nmap.xml records BBOT's command line with the values of sensitive config fields masked."""
+
+    secret = "SECRET-NMAP-XML-TOKEN-1234"
+    config_overrides = {"dns": {"minimal": False}, "modules": {"trajan": {"github_token": secret}}}
+
+    async def setup_after_prep(self, module_test):
+        await super().setup_after_prep(module_test)
+        module_test.monkeypatch.setattr(
+            sys, "argv", ["bbot", "-t", "blacklanternsecurity.com", "-c", f"modules.trajan.github_token={self.secret}"]
+        )
+
+    def check(self, module_test, events):
+        super().check(module_test, events)
+        nmap_xml = open(module_test.scan.modules["nmap_xml"].output_file).read()
+        assert self.secret not in nmap_xml
+        args = ET.fromstring(nmap_xml).get("args")
+        assert args == "bbot -t blacklanternsecurity.com -c modules.trajan.github_token=[REDACTED]"

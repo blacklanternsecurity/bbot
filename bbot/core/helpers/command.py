@@ -70,7 +70,7 @@ async def run(self, *command, check=False, text=True, idle_timeout=None, **kwarg
                     raise CalledProcessError(proc.returncode, command, output=stdout, stderr=stderr)
                 if stderr and log_stderr:
                     command_str = " ".join(command)
-                    log.warning(f"Stderr for run({command_str}):\n\t{stderr}")
+                    log.warning(self.redact(f"Stderr for run({command_str}):\n\t{stderr}"))
 
             return CompletedProcess(command, proc.returncode, stdout, stderr)
         finally:
@@ -125,7 +125,7 @@ async def run_live(self, *command, check=False, text=True, idle_timeout=None, **
                     raise
                 except ValueError as e:
                     command_str = " ".join(command)
-                    log.warning(f"Error executing command {command_str}: {e}")
+                    log.warning(self.redact(f"Error executing command {command_str}: {e}"))
                     log.trace(traceback.format_exc())
                     continue
                 if not line:
@@ -140,7 +140,7 @@ async def run_live(self, *command, check=False, text=True, idle_timeout=None, **
                 try:
                     await input_task
                 except ConnectionError:
-                    log.trace(f"ConnectionError in command: {command}, kwargs={kwargs}")
+                    log.trace(self.redact(f"ConnectionError in command: {command}, kwargs={kwargs}"))
                     log.trace(traceback.format_exc())
             await proc.wait()
 
@@ -156,7 +156,7 @@ async def run_live(self, *command, check=False, text=True, idle_timeout=None, **
                 # surface stderr
                 if stderr and log_stderr:
                     command_str = " ".join(command)
-                    log.warning(f"Stderr for run_live({command_str}):\n\t{stderr}")
+                    log.warning(self.redact(f"Stderr for run_live({command_str}):\n\t{stderr}"))
         finally:
             proc_tracker.discard(proc)
             # Kill the subprocess if it's still running (e.g. generator was cancelled/closed)
@@ -198,7 +198,7 @@ async def _spawn_proc(self, *command, **kwargs):
         command, kwargs = self._prepare_command_kwargs(command, kwargs)
     except SubprocessError as e:
         command_str = " ".join([str(s) for s in command])
-        log.warning(f"Error running command: '{command_str}': {e}")
+        log.warning(self.redact(f"Error running command: '{command_str}': {e}"))
         log.trace(traceback.format_exc())
         return None, None, None
     _input = kwargs.pop("input", None)
@@ -207,7 +207,7 @@ async def _spawn_proc(self, *command, **kwargs):
             raise ValueError("stdin and input arguments may not both be used.")
         kwargs["stdin"] = asyncio.subprocess.PIPE
 
-    log.hugeverbose(f"run: {' '.join(command)}")
+    log.hugeverbose(self.redact(f"run: {' '.join(command)}"))
     try:
         proc = await asyncio.create_subprocess_exec(*command, **kwargs)
         return proc, _input, command
