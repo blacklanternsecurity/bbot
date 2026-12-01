@@ -240,3 +240,20 @@ document.head.appendChild(s);
         # retirejs analyzed the copy the browser loaded, rather than fetching the script again
         script_requests = [r for r, _ in module_test.httpserver.log if r.path == "/jquery-3.4.1.min.js"]
         assert len(script_requests) == 1
+
+
+class TestRetireJSScriptWithoutPage(ModuleTestBase):
+    # a script no page loaded, like one found by wayback or given as a target, is reported at its own URL
+    targets = [f"{HTTPSERVER_URL}/jquery-3.4.1.min.js"]
+    modules_overrides = ["http", "excavate", "retirejs"]
+
+    async def setup_after_prep(self, module_test):
+        expect_args = {"uri": "/jquery-3.4.1.min.js"}
+        respond_args = {"response_data": TestRetireJS.jquery_content}
+        module_test.set_expect_requests(expect_args, respond_args)
+
+    def check(self, module_test, events):
+        findings = [e for e in events if e.type == "FINDING" and str(e.module) == "retirejs"]
+        assert findings, "Expected retirejs to report the vulnerable script"
+        for finding in findings:
+            assert finding.data["url"] == f"{HTTPSERVER_URL}/jquery-3.4.1.min.js"

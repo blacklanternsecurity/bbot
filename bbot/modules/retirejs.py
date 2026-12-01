@@ -205,7 +205,8 @@ class retirejs(BaseModule):
                                     "severity": "INFO",
                                     "confidence": "HIGH",
                                     "component": component,
-                                    "url": event.parent.url,
+                                    # the page that loaded the script, or the script itself when no page did, as when wayback found it
+                                    "url": event.parent.url or event.url,
                                 }
                                 await self.emit_event(
                                     data,
