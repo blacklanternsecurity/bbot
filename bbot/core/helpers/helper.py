@@ -233,6 +233,7 @@ class ConfigAwareHelper:
         Mask the values of sensitive config fields (API keys, tokens, etc.) in text that's about to be logged.
 
         Follows `redact_secrets`, the same setting that keeps them out of the scan's preset.yml.
+        A field left at its default isn't masked, since the default is public.
 
         Examples:
             With `modules.trajan.github_token` set to `ghp_abc123`:
@@ -243,13 +244,18 @@ class ConfigAwareHelper:
         if secrets is None:
             secrets = set()
             if self.config.get("redact_secrets", True):
-                pending = [self.preset.core.secrets_only_config(dict(self.config))]
+                # each value is walked beside its default, so one only matches the default at its own path
+                core = self.preset.core
+                pending = [(core.secrets_only_config(dict(self.config)), core.default_config)]
                 while pending:
-                    value = pending.pop()
+                    value, default = pending.pop()
+                    if value == default:
+                        continue
                     if isinstance(value, dict):
-                        pending.extend(value.values())
+                        default = default if isinstance(default, dict) else {}
+                        pending.extend((v, default.get(k)) for k, v in value.items())
                     elif isinstance(value, (list, tuple)):
-                        pending.extend(value)
+                        pending.extend((v, None) for v in value)
                     elif isinstance(value, str) and value:
                         secrets.add(value)
             # longest first, so a secret containing another one is masked whole

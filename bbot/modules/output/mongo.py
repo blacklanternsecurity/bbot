@@ -22,7 +22,7 @@ class Mongo(BaseOutputModule):
     class Config(BaseModuleConfig):
         uri: str = Field("mongodb://localhost:27017", description="The URI of the MongoDB server", sensitive=True)
         database: str = Field("bbot", description="The name of the database to use")
-        username: str = Field("", description="The username to use to connect to the database", sensitive=True)
+        username: str = Field("", description="The username to use to connect to the database")
         password: str = Field("", description="The password to use to connect to the database", sensitive=True)
         collection_prefix: str = Field("", description="Prefix the name of each collection with this string")
 

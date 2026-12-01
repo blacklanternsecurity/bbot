@@ -187,3 +187,30 @@ async def test_command_logging_redacts_secrets(bbot_scanner, caplog):
     await scan.helpers.run(failing + [f"--token={global_secret}"])
     assert f"--token={global_secret}" in caplog.text
     await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_command_logging_keeps_usernames(bbot_scanner, caplog):
+    """Usernames aren't secrets: a logged command keeps a configured username, and a default one like mysql's root,
+    while the password beside it is masked."""
+    password = "SECRET-JENKINS-PASS-1234"
+    scan = bbot_scanner(config={"modules": {"trajan": {"jenkins_username": "jenkins", "jenkins_password": password}}})
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+    await scan.helpers.run(["echo", "trajan", "jenkins", "scan", "/root/.bbot", password])
+    assert "trajan jenkins scan /root/.bbot [REDACTED]" in caplog.text
+    await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_command_logging_keeps_default_values(bbot_scanner, caplog):
+    """A sensitive field's default is public, so a logged command keeps it. Only a value the user configured is masked,
+    even when another field still defaults to the value it replaced."""
+    password = "SECRET-NEO4J-PASS-1234"
+    scan = bbot_scanner(config={"modules": {"neo4j": {"password": password}}})
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+    # neo4j's uri keeps its default, and so do the elastic, mysql and postgres passwords
+    await scan.helpers.run(["echo", "bolt://localhost:7687", "bbotislife", password])
+    assert "bolt://localhost:7687 bbotislife [REDACTED]" in caplog.text
+    await scan._cleanup()

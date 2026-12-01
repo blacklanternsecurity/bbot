@@ -11,7 +11,7 @@ class MySQL(SQLTemplate):
     }
 
     class Config(BaseModuleConfig):
-        username: str = Field("root", description="The username to connect to MySQL", sensitive=True)
+        username: str = Field("root", description="The username to connect to MySQL")
         password: str = Field("bbotislife", description="The password to connect to MySQL", sensitive=True)
         host: str = Field("localhost", description="The server running MySQL")
         port: int = Field(3306, description="The port to connect to MySQL")
