@@ -737,8 +737,9 @@ class TestWaybackGarbageUrlLength(ModuleTestBase):
 
 
 class TestWaybackCrawlLoop(ModuleTestBase):
-    """URLs under a crawl loop, a folder whose names recur at deeper and deeper levels below it, are dropped.
-    The loop's own folder is kept, and so are trees that reuse names at a fixed level."""
+    """URLs that use names recurring at deeper and deeper levels below a folder are dropped, however deep each branch of
+    the loop goes. Pages under that folder that use none of those names are kept, and so are trees that reuse names at
+    a fixed level."""
 
     module_name = "wayback"
     modules_overrides = ["wayback"]
@@ -748,6 +749,7 @@ class TestWaybackCrawlLoop(ModuleTestBase):
     base_url = "https://blacklanternsecurity.com"
     kept_paths = [
         "/catalog/browse",
+        "/catalog/sale",
         # a language mirror
         "/en/about",
         "/fr/about",
@@ -759,18 +761,19 @@ class TestWaybackCrawlLoop(ModuleTestBase):
         "/jobs/search/sales",
         "/jobs/search/sales/remote",
         "/jobs/search/remote/sales",
-        "/blog/post/feed",
-        "/blog/post/feed/feed",
+        "/news/feed",
+        "/news/feed/feed",
         "/docs/guide/install",
         "/docs/guide/upgrade",
     ]
 
     async def setup_after_prep(self, module_test):
-        # every name recurs at each of the 8 levels below /catalog/browse
+        # the loop's names recur at every level of a deep branch and a shallow one
         names = ["north", "east", "south", "west"]
         self.loop_urls = [
-            f"{self.base_url}/catalog/browse/" + "/".join(names[(i + r) % 4] for i in range(depth))
-            for depth in range(1, 9)
+            f"{self.base_url}/catalog/browse/{branch}/" + "/".join(names[(i + r) % 4] for i in range(depth))
+            for branch, max_depth in (("deep", 10), ("shallow", 6))
+            for depth in range(1, max_depth + 1)
             for r in range(4)
         ]
         self.kept_urls = [f"{self.base_url}{path}" for path in self.kept_paths]
