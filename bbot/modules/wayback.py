@@ -1,6 +1,6 @@
 import re
 import bisect
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import datetime
 from urllib.parse import parse_qs, urlparse, urlunparse
 
@@ -20,6 +20,63 @@ def _parse_cdx_response(text):
     if not isinstance(j, list):
         return None
     return [result[0] for result in j[1:] if result]
+
+
+def _drop_crawl_loop_urls(urls, min_spread):
+    """Drop URLs under a crawl loop, a folder whose names recur at deeper and deeper levels below it.
+
+    A folder's depth spread is the average number of levels below it that each name below it appears at. A loop's
+    folder is where spread peaks above ``min_spread``: at least its parent's and every subfolder's. Designed to run in a
+    separate process. Returns the kept URLs, in order, and a {loop folder: dropped URL count} dict.
+    """
+    segments_by_host = defaultdict(dict)
+    for url in urls:
+        parsed = urlparse(url)
+        segments_by_host[parsed.netloc.lower()][url] = tuple(s for s in parsed.path.split("/") if s)
+
+    dropped, loops = set(), {}
+    for host, url_segments in segments_by_host.items():
+        # the names directly below each folder; a folder is a tuple of segments, and the host root is ()
+        below = defaultdict(set)
+        for segments in url_segments.values():
+            for i, name in enumerate(segments):
+                below[segments[:i]].add(name)
+        # deepest first, merge each folder's (name, level) pairs into its parent, reusing the largest subfolder's sets.
+        # levels count from the host root, which gives the same distinct pairs as counting from each folder
+        spread, pairs, names = {}, {}, {}
+        for folder in sorted(below, key=len, reverse=True):
+            subfolders = [folder + (name,) for name in below[folder] if folder + (name,) in pairs]
+            if subfolders:
+                largest = max(subfolders, key=lambda subfolder: len(pairs[subfolder]))
+                folder_pairs, folder_names = pairs.pop(largest), names.pop(largest)
+                for subfolder in subfolders:
+                    if subfolder != largest:
+                        folder_pairs |= pairs.pop(subfolder)
+                        folder_names |= names.pop(subfolder)
+            else:
+                folder_pairs, folder_names = set(), set()
+            for name in below[folder]:
+                folder_pairs.add((name, len(folder)))
+                folder_names.add(name)
+            pairs[folder], names[folder] = folder_pairs, folder_names
+            spread[folder] = len(folder_pairs) / len(folder_names)
+        loop_folders = {
+            folder
+            for folder, score in spread.items()
+            if score > min_spread
+            and (not folder or score >= spread[folder[:-1]])
+            and all(score >= spread.get(folder + (name,), 0) for name in below[folder])
+        }
+        if not loop_folders:
+            continue
+        for url, segments in url_segments.items():
+            # the shallowest loop folder strictly above this URL
+            loop = next((segments[:i] for i in range(len(segments)) if segments[:i] in loop_folders), None)
+            if loop is not None:
+                dropped.add(url)
+                key = f"{host}/{'/'.join(loop)}"
+                loops[key] = loops.get(key, 0) + 1
+    return [url for url in urls if url not in dropped], loops
 
 
 class wayback(subdomain_enum):
@@ -60,6 +117,8 @@ class wayback(subdomain_enum):
     _max_url_length = 2000
     # if any single path segment repeats more than this many times, it's a path loop / crawler trap
     _max_path_segment_repeats = 3
+    # a crawl loop reuses its names at many levels below its folder; above this many levels per name on average, it's a loop
+    _crawl_loop_min_spread = 3
 
     # YARA rules for filtering junk URLs out of CDX results.
     # Each rule's meta block should set category = "url_junk" and a `description`.
@@ -518,6 +577,14 @@ rule akamai_bot_manager_url
         urls, junk_dropped = await self.helpers.run_in_executor_cpu(self._filter_urls_sync, urls)
         if junk_dropped:
             self.verbose(f"Filtered {junk_dropped:,} junk URLs via YARA rules for {query}")
+
+        # crawl loops only show across the whole list, which can run to 100K URLs, so this runs in another process
+        if urls:
+            urls, loops = await self.helpers.run_in_executor_mp(
+                _drop_crawl_loop_urls, urls, self._crawl_loop_min_spread
+            )
+            for folder, dropped in loops.items():
+                self.verbose(f"Dropped {dropped:,} archived URLs under crawl loop {folder}")
 
         # pre-extract metadata from raw URLs before collapse strips query strings
         raw_url_params, archive_urls, interesting_files = {}, {}, {}
