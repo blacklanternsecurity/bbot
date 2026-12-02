@@ -6,10 +6,13 @@ import tarfile
 import subprocess
 from pathlib import Path
 
+import pytest
 from werkzeug.wrappers import Response
 
 from .base import ModuleTestBase
+from bbot.errors import ValidationError
 from bbot.modules.base import BaseModule
+from bbot.scanner.preset import Preset
 from bbot.test.bbot_fixtures import bbot_test_dir
 from bbot.test.worker import HTTPSERVER_URL, BBOT_TEST_DIR, BBOT_TEST_DIR_NAME
 
@@ -1337,6 +1340,70 @@ class TestTrufflehog_HTTPResponse(ModuleTestBase):
         assert all(f.data.get("url", "").startswith(HTTPSERVER_URL) for f in findings), (
             "FINDING must carry the source URL of the HTTP_RESPONSE, not a tempfile path"
         )
+
+
+class TestTrufflehog_Verify(ModuleTestBase):
+    """A credential in a page is checked against the service it belongs to, and reported as verified when it passes."""
+
+    targets = [HTTPSERVER_URL]
+    modules_overrides = ["http", "trufflehog"]
+    trufflehog_config_path = bbot_test_dir / "trufflehog_verify_config.yaml"
+    config_overrides = {"modules": {"trufflehog": {"config": str(trufflehog_config_path)}}}
+
+    async def setup_before_prep(self, module_test):
+        self.trufflehog_config_path.write_text(TRUFFLEHOG_CUSTOM_CONFIG)
+        module_test.set_expect_requests(
+            expect_args={"method": "GET", "uri": "/"},
+            respond_args={"response_data": f"BBOTTEST-{TRUFFLEHOG_VERIFIED_TOKEN}"},
+        )
+
+    async def setup_after_prep(self, module_test):
+        module_test.httpserver.expect_request(uri=TRUFFLEHOG_VERIFY_PATH, method="POST").respond_with_handler(
+            _trufflehog_verify_handler
+        )
+
+    def secret_findings(self, events):
+        return [
+            e
+            for e in events
+            if e.type == "FINDING" and f"Raw result: [{TRUFFLEHOG_VERIFIED_TOKEN}]" in e.data["description"]
+        ]
+
+    def verification_requests(self, module_test):
+        return [request for request, _ in module_test.httpserver.log if request.path == TRUFFLEHOG_VERIFY_PATH]
+
+    def check(self, module_test, events):
+        findings = self.secret_findings(events)
+        assert len(findings) == 1, findings
+        assert "Verified Secret Found." in findings[0].data["description"]
+        assert self.verification_requests(module_test), "trufflehog never checked the credential"
+
+
+class TestTrufflehog_NoVerification(TestTrufflehog_Verify):
+    """With verify off, a credential is checked against nothing and reported as possible."""
+
+    config_overrides = {
+        "modules": {
+            "trufflehog": {
+                "config": str(TestTrufflehog_Verify.trufflehog_config_path),
+                "verify": False,
+                "only_verified": False,
+            }
+        }
+    }
+
+    def check(self, module_test, events):
+        findings = self.secret_findings(events)
+        assert len(findings) == 1, findings
+        assert "Possible Secret Found." in findings[0].data["description"]
+        assert not self.verification_requests(module_test), "trufflehog checked the credential with verify off"
+
+
+def test_trufflehog_only_verified_needs_verify():
+    """Reporting only verified credentials with verification off is rejected before a scan starts."""
+    preset = Preset(modules=["trufflehog"], config={"modules": {"trufflehog": {"verify": False}}})
+    with pytest.raises(ValidationError, match="only_verified needs verify"):
+        preset.validate()
 
 
 class TestTrufflehog_RAWText(ModuleTestBase):
