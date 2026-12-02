@@ -23,11 +23,12 @@ def _parse_cdx_response(text):
 
 
 def _drop_crawl_loop_urls(urls, min_spread):
-    """Drop URLs under a crawl loop, a folder whose names recur at deeper and deeper levels below it.
+    """Drop URLs that run through a crawl loop, a folder whose names recur at deeper and deeper levels below it.
 
-    A folder's depth spread is the average number of levels below it that each name below it appears at. A loop's
-    folder is where spread peaks above ``min_spread``: at least its parent's and every subfolder's. Designed to run in a
-    separate process. Returns the kept URLs, in order, and a {loop folder: dropped URL count} dict.
+    A folder's depth spread is the average number of levels below it that each name below it appears at. A loop's entry
+    is a folder whose spread is above ``min_spread`` while its parent's isn't, and its loop names are the names found at
+    more than ``min_spread`` levels below it. URLs below the entry that use a loop name are dropped. Designed to run in a
+    separate process. Returns the kept URLs, in order, and a {loop entry: dropped URL count} dict.
     """
     segments_by_host = defaultdict(dict)
     for url in urls:
@@ -60,22 +61,29 @@ def _drop_crawl_loop_urls(urls, min_spread):
                 folder_names.add(name)
             pairs[folder], names[folder] = folder_pairs, folder_names
             spread[folder] = len(folder_pairs) / len(folder_names)
-        loop_folders = {
+        entries = {
             folder
             for folder, score in spread.items()
-            if score > min_spread
-            and (not folder or score >= spread[folder[:-1]])
-            and all(score >= spread.get(folder + (name,), 0) for name in below[folder])
+            if score > min_spread and (not folder or spread[folder[:-1]] <= min_spread)
         }
-        if not loop_folders:
+        if not entries:
             continue
+        # each URL's segments below the shallowest entry strictly above it
+        below_entry = defaultdict(dict)
         for url, segments in url_segments.items():
-            # the shallowest loop folder strictly above this URL
-            loop = next((segments[:i] for i in range(len(segments)) if segments[:i] in loop_folders), None)
-            if loop is not None:
-                dropped.add(url)
-                key = f"{host}/{'/'.join(loop)}"
-                loops[key] = loops.get(key, 0) + 1
+            entry = next((segments[:i] for i in range(len(segments)) if segments[:i] in entries), None)
+            if entry is not None:
+                below_entry[entry][url] = segments[len(entry) :]
+        for entry, url_tails in below_entry.items():
+            levels = defaultdict(set)
+            for tail in url_tails.values():
+                for level, name in enumerate(tail):
+                    levels[name].add(level)
+            loop_names = {name for name, name_levels in levels.items() if len(name_levels) > min_spread}
+            loop_urls = [url for url, tail in url_tails.items() if not loop_names.isdisjoint(tail)]
+            if loop_urls:
+                dropped.update(loop_urls)
+                loops[f"{host}/{'/'.join(entry)}"] = len(loop_urls)
     return [url for url in urls if url not in dropped], loops
 
 
@@ -117,7 +125,8 @@ class wayback(subdomain_enum):
     _max_url_length = 2000
     # if any single path segment repeats more than this many times, it's a path loop / crawler trap
     _max_path_segment_repeats = 3
-    # a crawl loop reuses its names at many levels below its folder; above this many levels per name on average, it's a loop
+    # a crawl loop reuses its names at many levels below its entry: more than this many per name on average, and more
+    # than this many for each name whose URLs get dropped
     _crawl_loop_min_spread = 3
 
     # YARA rules for filtering junk URLs out of CDX results.
