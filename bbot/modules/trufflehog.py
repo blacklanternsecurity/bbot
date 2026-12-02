@@ -1,5 +1,6 @@
 import json
 from functools import partial
+from pydantic import model_validator
 from bbot.modules.base import BaseModule
 from bbot.core.config.models import BaseModuleConfig, Field, VersionStr
 
@@ -17,7 +18,13 @@ class trufflehog(BaseModule):
     class Config(BaseModuleConfig):
         version: VersionStr = Field("3.100.1", description="trufflehog version")
         config: str = Field("", description="File path or URL to YAML trufflehog config")
-        only_verified: bool = Field(True, description="Only report credentials that have been verified")
+        only_verified: bool = Field(
+            True, description="Only report credentials that have been verified. Must be off when verify is off"
+        )
+        verify: bool = Field(
+            True,
+            description="Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog sends nothing, every credential is reported as possible, and only_verified must be off too",
+        )
         concurrency: int = Field(8, description="Number of concurrent workers")
         collapse_duplicates: bool = Field(
             True,
@@ -27,6 +34,13 @@ class trufflehog(BaseModule):
             False,
             description="Scan for deleted github forks. WARNING: This is SLOW. For a smaller repository, this process can take 20 minutes. For a larger repository, it could take hours.",
         )
+
+        @model_validator(mode="after")
+        def _only_verified_needs_verify(self):
+            # with nothing verified, only_verified would hide every result
+            if self.only_verified and not self.verify:
+                raise ValueError("only_verified needs verify: with verify off, set only_verified to false too")
+            return self
 
     deps_ansible = [
         {
@@ -51,6 +65,7 @@ class trufflehog(BaseModule):
 
     async def setup(self):
         self.verified = self.config.get("only_verified", True)
+        self.verify = self.config.get("verify", True)
         self.concurrency = self.config.get("concurrency", 8)
         self.collapse_duplicates = self.config.get("collapse_duplicates", True)
 
@@ -170,6 +185,8 @@ class trufflehog(BaseModule):
         ]
         if self.verified:
             command.append("--only-verified")
+        if not self.verify:
+            command.append("--no-verification")
         if self.config_file:
             command.append("--config=" + str(self.config_file))
         command.append("--concurrency=" + str(self.concurrency))
