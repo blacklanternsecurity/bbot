@@ -736,6 +736,61 @@ class TestWaybackGarbageUrlLength(ModuleTestBase):
         )
 
 
+class TestWaybackCrawlLoop(ModuleTestBase):
+    """URLs that use names recurring at deeper and deeper levels below a folder are dropped, however deep each branch of
+    the loop goes. Pages under that folder that use none of those names are kept, and so are trees that reuse names at
+    a fixed level."""
+
+    module_name = "wayback"
+    modules_overrides = ["wayback"]
+    targets = ["blacklanternsecurity.com"]
+    config_overrides = {"modules": {"wayback": {"urls": True}}}
+
+    base_url = "https://blacklanternsecurity.com"
+    kept_paths = [
+        "/catalog/browse",
+        "/catalog/sale",
+        # a language mirror
+        "/en/about",
+        "/fr/about",
+        "/de/about",
+        "/en/careers",
+        "/fr/careers",
+        "/de/careers",
+        # filters that can come in either order
+        "/jobs/search/sales",
+        "/jobs/search/sales/remote",
+        "/jobs/search/remote/sales",
+        "/news/feed",
+        "/news/feed/feed",
+        "/docs/guide/install",
+        "/docs/guide/upgrade",
+    ]
+
+    async def setup_after_prep(self, module_test):
+        # the loop's names recur at every level of a deep branch and a shallow one
+        names = ["north", "east", "south", "west"]
+        self.loop_urls = [
+            f"{self.base_url}/catalog/browse/{branch}/" + "/".join(names[(i + r) % 4] for i in range(depth))
+            for branch, max_depth in (("deep", 10), ("shallow", 6))
+            for depth in range(1, max_depth + 1)
+            for r in range(4)
+        ]
+        self.kept_urls = [f"{self.base_url}{path}" for path in self.kept_paths]
+        module_test.blasthttp_mock.add_response(
+            url="http://web.archive.org/cdx/search/cdx?url=blacklanternsecurity.com&matchType=domain&output=json&fl=original&collapse=original&limit=100000&filter=!statuscode:404&filter=!statuscode:301&filter=!statuscode:302&filter=!mimetype:image/.*&filter=!mimetype:text/css&filter=!mimetype:warc/revisit",
+            json=[["original"]] + [[url] for url in self.loop_urls + self.kept_urls],
+        )
+        module_test.blasthttp_mock.add_response(url=f"{self.base_url}/", text="alive")
+
+    def check(self, module_test, events):
+        emitted = {e.url for e in events if e.type == "URL_UNVERIFIED"}
+        leaked = [url for url in self.loop_urls if url in emitted]
+        assert not leaked, f"Expected no URLs under the crawl loop, got: {leaked}"
+        missing = [url for url in self.kept_urls if url not in emitted]
+        assert not missing, f"Expected every URL outside the crawl loop, missing: {missing}"
+
+
 class TestWaybackJunkUrlFilter(ModuleTestBase):
     """Bot-manager-style randomized URLs should be filtered by the built-in YARA junk rules."""
 
