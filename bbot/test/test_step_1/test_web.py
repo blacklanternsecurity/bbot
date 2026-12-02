@@ -675,6 +675,8 @@ async def test_web_redirect_cookies(bbot_scanner, bbot_httpserver):
         ([("Content-Length", "12"), ("Content-Length", "nope")], 5),
         ([("Content-Length", "-3")], 5),
         ([("Content-Length", "")], 5),
+        ([("Content-Length", "1" + "0" * 24)], 5),
+        ([("Content-Length", "1" + "0" * 18)], 10**18),
         ([], 5),
     ],
 )

@@ -75,11 +75,11 @@ dev = [
     "pytest>=8.3.1,<10",
     "pytest-asyncio==1.5.0",
     "uvicorn>=0.32,<0.55",
-    "fastapi>=0.115.5,<0.164.0",
+    "fastapi>=0.115.5,<0.166.0",
     "pytest-benchmark>=4,<6",
     "pytest-xdist>=3.6,<4",
     "baddns~=2.5.0",
-    "ruff==0.17.5",
+    "ruff==0.17.6",
 ]
 docs = [
     "mkdocs>=1.5.2,<2",
@@ -132,3 +132,6 @@ lint.ignore = ["E402", "E711", "E713", "E721", "E741", "F403", "F405", "E501"]
 
 [tool.uv]
 constraint-dependencies = ["virtualenv>=21.7.13"]
+# Fixed soupsieve releases need Python 3.11.5+. Lock only for those Pythons so
+# the lock has one fixed copy, without raising requires-python for users.
+environments = ["python_full_version >= '3.11.5'"]
