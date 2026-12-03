@@ -8,7 +8,8 @@ from bbot.core.config.models import BaseModuleConfig, Field, VersionStr
 class trufflehog(BaseModule):
     watched_events = ["CODE_REPOSITORY", "FILESYSTEM", "HTTP_RESPONSE", "RAW_TEXT"]
     produced_events = ["FINDING"]
-    flags = ["safe", "passive", "code-enum"]
+    # invasive because verification can log in with a found credential
+    flags = ["invasive", "passive", "code-enum"]
     meta = {
         "description": "TruffleHog is a tool for finding credentials",
         "created_date": "2024-03-12",
