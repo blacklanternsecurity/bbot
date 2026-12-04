@@ -1594,6 +1594,56 @@ def mkdir(path, check_writable=True, raise_error=True):
     return False
 
 
+def is_path_contained(
+    path: str | os.PathLike,
+    base_dir: str | os.PathLike,
+    *,
+    allow_equal: bool = True,
+    allow_base_symlink: bool = False,
+) -> bool:
+    """
+    Check whether a path resolves inside a base directory.
+
+    Resolves ``..`` segments and symbolic links on both ``path`` and ``base_dir``
+    before checking containment, and by default rejects ``base_dir`` if it is a
+    symbolic link itself.
+
+    Args:
+        path (str | os.PathLike): Target path to validate.
+        base_dir (str | os.PathLike): Containing base directory.
+        allow_equal (bool, optional): Whether ``path`` resolving to ``base_dir`` itself
+            is considered contained. Set to ``False`` when ``path`` must be a strict
+            descendant inside ``base_dir``. Defaults to True.
+        allow_base_symlink (bool, optional): Whether to allow ``base_dir`` itself to
+            be a symbolic link. Defaults to False.
+
+    Returns:
+        bool: True if ``path`` is contained within ``base_dir``, False otherwise.
+
+    Examples:
+        >>> is_path_contained("/tmp/out/owner/repo", "/tmp/out", allow_equal=False)
+        True
+
+        >>> is_path_contained("/tmp/out/../etc/passwd", "/tmp/out")
+        False
+    """
+    if (isinstance(path, str) and not path) or (isinstance(base_dir, str) and not base_dir):
+        return False
+    try:
+        base_path = Path(base_dir)
+        target_path = Path(path)
+        if not allow_base_symlink and base_path.is_symlink():
+            return False
+        resolved_base = base_path.resolve()
+        resolved_target = target_path.resolve()
+    except (OSError, TypeError, ValueError, RuntimeError):
+        return False
+
+    if not allow_equal and resolved_target == resolved_base:
+        return False
+    return resolved_target.is_relative_to(resolved_base)
+
+
 def make_date(d=None, microseconds=False):
     """
     Generates a string representation of the current date and time, with optional microsecond precision.
