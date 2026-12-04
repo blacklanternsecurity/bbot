@@ -48,6 +48,9 @@ class git_clone(github):
     async def clone_git_repository(self, repository_url):
         owner = repository_url.split("/")[-2]
         folder = self.output_dir / owner
+        if not self.helpers.is_path_contained(folder, self.output_dir, allow_equal=False):
+            self.warning(f"Refusing to clone outside output directory: {folder}")
+            return None
         self.helpers.mkdir(folder)
 
         safe_flags = [
@@ -94,6 +97,11 @@ class git_clone(github):
 
         folder_name = output.stderr.split("Cloning into '")[1].split("'")[0]
         repo_folder = folder / folder_name
+        if not self.helpers.is_path_contained(repo_folder, folder, allow_equal=False) or not (
+            self.helpers.is_path_contained(repo_folder, self.output_dir, allow_equal=False)
+        ):
+            self.warning(f"Refusing to access repository outside output directory: {repo_folder}")
+            return None
 
         # sanitize the repo
         # this moves the git config, index file, and hooks folder out of the .git folder to prevent nasty things

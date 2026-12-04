@@ -272,10 +272,11 @@ class gitdumper(BaseModule):
         for url in urls:
             git_index = url.path.find(".git")
             file_url = url.geturl()
-            filename = (folder / url.path[git_index:]).resolve()
-            if not filename.is_relative_to(folder.resolve()):
+            target = folder / url.path[git_index:]
+            if not self.helpers.is_path_contained(target, folder, allow_equal=False):
                 self.warning(f"Path traversal detected, skipping: {url.path}")
                 continue
+            filename = target.resolve()
             self.helpers.mkdir(filename.parent)
             if hash(str(file_url)) not in self.urls_downloaded:
                 self.verbose(f"Downloading {file_url} to {filename}")

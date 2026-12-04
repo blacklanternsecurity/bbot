@@ -1470,3 +1470,54 @@ async def test_asn_helper_circuit_breaker_resets_on_success(bbot_scanner, monkey
     assert result["asn"] == 15169
     assert asn_helper._consecutive_failures == 0
     assert not asn_helper._circuit_broken
+
+
+def test_is_path_contained(helpers, tmp_path):
+    base = tmp_path / "output"
+    base.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+
+    # valid paths (Path and str)
+    assert helpers.is_path_contained(base / "owner" / "repo", base) is True
+    assert helpers.is_path_contained(str(base / "owner" / "repo"), str(base)) is True
+    assert helpers.is_path_contained(base / "a" / "b" / ".." / "c", base) is True
+    assert helpers.is_path_contained(base / "sub", base, allow_equal=False) is True
+
+    # .. traversal escaping base_dir
+    assert helpers.is_path_contained(base / ".." / "outside", base) is False
+    assert helpers.is_path_contained(str(base / ".." / "outside"), str(base)) is False
+    assert helpers.is_path_contained(base / "sub" / ".." / ".." / "outside", base) is False
+    assert helpers.is_path_contained(base / "..", base) is False
+
+    # allow_equal=True vs allow_equal=False
+    assert helpers.is_path_contained(base, base) is True
+    assert helpers.is_path_contained(base / ".", base) is True
+    assert helpers.is_path_contained(base, base, allow_equal=False) is False
+    assert helpers.is_path_contained(base / ".", base, allow_equal=False) is False
+    assert helpers.is_path_contained(base / "", base, allow_equal=False) is False
+
+    # symlink on base_dir
+    base_link = tmp_path / "base_link"
+    os.symlink(str(outside), str(base_link))
+    assert helpers.is_path_contained(base_link / "child", base_link) is False
+    assert helpers.is_path_contained(base_link / "child", base_link, allow_base_symlink=True) is True
+    assert helpers.is_path_contained(base_link / ".." / "output", base_link, allow_base_symlink=True) is False
+
+    # child symlink inside base_dir pointing outside vs inside
+    evil_child = base / "evil_child"
+    os.symlink(str(outside), str(evil_child))
+    assert helpers.is_path_contained(evil_child, base) is False
+    assert helpers.is_path_contained(evil_child / "nested", base) is False
+
+    real_inner = base / "real_inner"
+    real_inner.mkdir()
+    safe_child = base / "safe_child"
+    os.symlink(str(real_inner), str(safe_child))
+    assert helpers.is_path_contained(safe_child / "file.txt", base) is True
+
+    # invalid inputs / null bytes / empty strings
+    assert helpers.is_path_contained(str(base / "bad\x00name"), base) is False
+    assert helpers.is_path_contained("", base) is False
+    assert helpers.is_path_contained(base / "sub", "") is False
+    assert helpers.is_path_contained(None, base) is False

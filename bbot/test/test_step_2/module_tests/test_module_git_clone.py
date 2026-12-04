@@ -1,9 +1,11 @@
 import io
+import os
 import base64
 import shutil
 import tarfile
 import subprocess
 from pathlib import Path
+from subprocess import CompletedProcess
 
 from .base import ModuleTestBase
 from bbot.test.worker import BBOT_TEST_DIR, BBOT_TEST_DIR_NAME
@@ -229,3 +231,119 @@ class TestGit_CloneWithBlob(TestGit_Clone):
         tar_stream = io.BytesIO(tar_bytes)
         with tarfile.open(fileobj=tar_stream, mode="r:gz") as tar:
             assert "test_keys/keys.txt" in tar.getnames()
+
+
+class TestGit_ClonePathContainment(ModuleTestBase):
+    modules_overrides = ["git_clone"]
+    config_overrides = {
+        "modules": {"git_clone": {"api_key": "asdf", "output_folder": str(bbot_test_dir / "test_git_containment")}}
+    }
+
+    async def setup_before_prep(self, module_test):
+        module_test.blasthttp_mock.add_response(url="https://api.github.com/zen")
+
+    async def setup_after_prep(self, module_test):
+        m = module_test.scan.modules["git_clone"]
+        self.output_dir = m.output_dir
+        self.containment_root = Path(BBOT_TEST_DIR) / "test_git_containment"
+        self.outside_dir = Path(BBOT_TEST_DIR) / "git_clone_outside"
+        shutil.rmtree(self.outside_dir, ignore_errors=True)
+        self.outside_dir.mkdir(parents=True, exist_ok=True)
+
+        # Create a real local repository to confirm traversal isn't cloned even for an existing repo
+        self.local_src_parent = self.outside_dir / "sub"
+        self.local_src_parent.mkdir(parents=True, exist_ok=True)
+        self.local_src_repo = self.outside_dir / "escaped_local_repo"
+        subprocess.run(["git", "init", str(self.local_src_repo)], check=True)
+
+        # Symlink inside output_dir pointing outside
+        self.symlink_owner = m.output_dir / "symlink_owner"
+        if self.symlink_owner.is_symlink() or self.symlink_owner.exists():
+            self.symlink_owner.unlink()
+        os.symlink(str(self.outside_dir), str(self.symlink_owner))
+
+        # Symlinked output_dir
+        self.symlink_output_dir = Path(BBOT_TEST_DIR) / "git_clone_output_link"
+        if self.symlink_output_dir.is_symlink() or self.symlink_output_dir.exists():
+            self.symlink_output_dir.unlink()
+        os.symlink(str(self.outside_dir), str(self.symlink_output_dir))
+
+        self.run_process_calls = []
+        self.sanitize_calls = []
+
+        async def fake_run_process(command, **kwargs):
+            self.run_process_calls.append(command)
+            repo_url = command[-1]
+            if repo_url.endswith("/validowner/escape_stderr"):
+                return CompletedProcess(
+                    args=command,
+                    returncode=0,
+                    stdout="",
+                    stderr="Cloning into '../../escaped_repo'...\n",
+                )
+            return CompletedProcess(args=command, returncode=0, stdout="", stderr="")
+
+        def spy_sanitize(repo_folder):
+            self.sanitize_calls.append(repo_folder)
+
+        module_test.monkeypatch.setattr(m, "run_process", fake_run_process)
+        module_test.monkeypatch.setattr(m.helpers, "sanitize_git_repo", spy_sanitize, raising=False)
+
+        self.results = {}
+
+        # 1. URL traversal via '..' as owner segment (via handle_event + direct call)
+        traversal_event = module_test.scan.make_event(
+            {"url": "https://example.com/a/../repo"},
+            "CODE_REPOSITORY",
+            tags=["git"],
+            parent=module_test.scan.root_event,
+        )
+        await m.handle_event(traversal_event)
+        self.results["dotdot_url"] = await m.clone_git_repository("https://example.com/a/../repo")
+        self.results["file_dotdot"] = await m.clone_git_repository(
+            f"file://{self.local_src_parent}/../escaped_local_repo"
+        )
+
+        # 2. '.' as owner segment (must not resolve equal to output_dir)
+        dot_event = module_test.scan.make_event(
+            {"url": "https://example.com/./repo"},
+            "CODE_REPOSITORY",
+            tags=["git"],
+            parent=module_test.scan.root_event,
+        )
+        await m.handle_event(dot_event)
+        self.results["dot_url"] = await m.clone_git_repository("https://example.com/./repo")
+
+        # 3. Child owner symlink escaping output_dir
+        self.results["symlink_owner"] = await m.clone_git_repository("https://example.com/symlink_owner/repo")
+
+        # 4. output_dir itself is a symlink
+        saved_output_dir = m.output_dir
+        m.output_dir = self.symlink_output_dir
+        try:
+            self.results["symlink_output_dir"] = await m.clone_git_repository("https://example.com/org/repo")
+        finally:
+            m.output_dir = saved_output_dir
+
+        # 5. Post-clone repo_folder escaping folder/output_dir via stderr folder_name
+        self.results["stderr_escape"] = await m.clone_git_repository("https://example.com/validowner/escape_stderr")
+
+    def check(self, module_test, events):
+        # None of the pre-clone rejected cases should have invoked git clone
+        non_stderr_calls = [c for c in self.run_process_calls if not str(c[-1]).endswith("/validowner/escape_stderr")]
+        assert non_stderr_calls == [], f"git clone was invoked for unsafe URLs: {non_stderr_calls}"
+
+        # None of the cases should have reached sanitize_git_repo or returned a path
+        assert self.sanitize_calls == [], f"sanitize_git_repo was invoked for unsafe path: {self.sanitize_calls}"
+        for name, result in self.results.items():
+            assert result is None, f"{name} was not rejected (returned {result!r})"
+
+        # Nothing created outside output_dir
+        assert not (self.containment_root / "repo").exists(), "repo directory created outside git_repos"
+        assert not (self.output_dir / "repo").exists(), "'.' segment created directory directly in output_dir"
+        assert not (self.outside_dir / "repo").exists(), "symlink traversal created directory outside output_dir"
+        assert not (self.outside_dir / "org").exists(), "symlinked output_dir allowed directory creation outside"
+
+        # No FILESYSTEM events emitted
+        filesystem_events = [e for e in events if e.type == "FILESYSTEM"]
+        assert filesystem_events == [], f"Unexpected FILESYSTEM events emitted: {filesystem_events}"
