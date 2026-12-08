@@ -147,12 +147,7 @@ class github_workflows(github):
         return runs
 
     def _check_output_path(self, folder):
-        if self.output_dir.is_symlink():
-            self.warning(f"Refusing to write through symlink: {self.output_dir}")
-            return False
-        # resolve() collapses ".." and follows symlinks, so this rejects both path
-        # traversal and symlinked components that escape the output directory
-        if not folder.resolve().is_relative_to(self.output_dir.resolve()):
+        if not self.helpers.is_path_contained(folder, self.output_dir, allow_equal=False):
             self.warning(f"Refusing to write outside output directory: {folder}")
             return False
         return True

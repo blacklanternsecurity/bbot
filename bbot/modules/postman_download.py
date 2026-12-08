@@ -65,7 +65,7 @@ class postman_download(postman):
         id = workspace["id"]
         safe_name = self.helpers.tagify(name)
         folder = self.output_dir / safe_name
-        if not folder.resolve().is_relative_to(self.output_dir.resolve()):
+        if not self.helpers.is_path_contained(folder, self.output_dir, allow_equal=False):
             self.warning(f"Workspace name {name!r} resulted in path traversal, skipping")
             return None
         self.helpers.mkdir(folder)

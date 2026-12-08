@@ -209,9 +209,9 @@ class docker_pull(BaseModule):
 
     async def download_and_write_to_tar(self, registry, repository, tag):
         output_tar = self.output_dir / f"{repository.replace('/', '_')}_{tag}.tar"
-        # tag comes from the registry API; resolve() collapses ".." so a malicious
-        # tag can't write the tarball outside the output directory
-        if not output_tar.resolve().is_relative_to(self.output_dir.resolve()):
+        # tag comes from the registry API; is_path_contained() collapses ".." and
+        # rejects symlinks so a malicious tag can't write outside the output directory
+        if not self.helpers.is_path_contained(output_tar, self.output_dir, allow_equal=False):
             self.warning(f"Refusing to write outside output directory: {output_tar}")
             return None
         with tarfile.open(output_tar, mode="w") as tar:
