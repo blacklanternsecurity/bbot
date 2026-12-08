@@ -33,6 +33,23 @@ def _extract_title(body):
     return body[open_end + 1 : close_match.start()].strip()
 
 
+_DIGITS_REGEX = re.compile(r"[0-9]{1,19}")
+
+
+def _parse_content_length(value, default):
+    """Parse a (possibly repeated) Content-Length header value.
+
+    Repeated identical values are valid (RFC 9110, section 8.6). Anything else that is not a
+    plain number of at most 19 digits, such as conflicting values, falls back to ``default``.
+    """
+    values = {v.strip() for v in value.split(",")}
+    if len(values) == 1:
+        (only,) = values
+        if _DIGITS_REGEX.fullmatch(only):
+            return int(only)
+    return default
+
+
 def response_to_event_dict(response, url_input, method="GET"):
     """Convert a blasthttp.Response into the dict format HTTP_RESPONSE events expect.
 
@@ -62,7 +79,7 @@ def response_to_event_dict(response, url_input, method="GET"):
             header_dict[key] = v
 
     content_type = header_dict.get("content_type", "")
-    content_length = int(header_dict.get("content_length", len(response.body_bytes)))
+    content_length = _parse_content_length(header_dict.get("content_length", ""), len(response.body_bytes))
     location = header_dict.get("location", "")
 
     # A body that didn't decode isn't content, so don't present it as text or
