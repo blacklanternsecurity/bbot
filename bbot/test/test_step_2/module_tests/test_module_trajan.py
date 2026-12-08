@@ -1,3 +1,4 @@
+import os
 import json
 from subprocess import CompletedProcess
 
@@ -116,12 +117,27 @@ trajan_jenkins_output = json.dumps(
 )
 
 
+def assert_secrets_via_env(runs, expected_env):
+    """trajan gets its secrets from its environment, never from its command line, and still inherits the operator's environment."""
+    assert runs, "trajan was never run"
+    for cmd, env in runs:
+        for flag in ("--token", "--username", "--password"):
+            assert flag not in cmd, f"{flag} on trajan's command line: {cmd}"
+        for name, value in expected_env.items():
+            assert not any(value in arg for arg in cmd), f"{name} value on trajan's command line: {cmd}"
+            assert env.get(name) == value, f"{name} not set in trajan's environment"
+        assert env.get("PATH") == os.environ.get("PATH"), "trajan didn't inherit the operator's environment"
+
+
 class TestTrajanGithub(ModuleTestBase):
     targets = ["https://github.com/blacklanternsecurity/bbot"]
     modules_overrides = ["trajan"]
     config_overrides = {"modules": {"trajan": {"github_token": "test-gh-token"}}}
+    expected_env = {"GH_TOKEN": "test-gh-token"}
 
     async def setup_after_prep(self, module_test):
+        self.runs = []
+
         async def mock_run(*command, **kwargs):
             cmd = command[0] if len(command) == 1 and isinstance(command[0], list) else list(command)
             if "trajan" in cmd:
@@ -129,15 +145,14 @@ class TestTrajanGithub(ModuleTestBase):
                 assert "--repo" in cmd
                 repo_idx = cmd.index("--repo")
                 assert cmd[repo_idx + 1] == "blacklanternsecurity/bbot"
-                assert "--token" in cmd
-                token_idx = cmd.index("--token")
-                assert cmd[token_idx + 1] == "test-gh-token"
+                self.runs.append((cmd, kwargs.get("env") or {}))
                 return CompletedProcess(cmd, 0, trajan_github_output, "")
             return CompletedProcess(cmd, 1, "", "")
 
         module_test.monkeypatch.setattr(module_test.scan.helpers, "run", mock_run)
 
     def check(self, module_test, events):
+        assert_secrets_via_env(self.runs, self.expected_env)
         findings = [e for e in events if e.type == "FINDING"]
         assert len(findings) == 1, f"Expected 1 FINDING, got {len(findings)}"
         finding = findings[0]
@@ -146,12 +161,22 @@ class TestTrajanGithub(ModuleTestBase):
         assert "CI" in finding.data["description"]
 
 
+class TestTrajanGithubBorrowedKeyList(TestTrajanGithub):
+    """A list-valued GitHub api_key borrowed from another module reaches trajan as its first key."""
+
+    config_overrides = {"modules": {"github_org": {"api_key": ["borrowed-key-1", "borrowed-key-2"]}}}
+    expected_env = {"GH_TOKEN": "borrowed-key-1"}
+
+
 class TestTrajanGitlab(ModuleTestBase):
     targets = ["https://gitlab.com/someorg/somerepo"]
     modules_overrides = ["trajan"]
     config_overrides = {"modules": {"trajan": {"gitlab_token": "test-gl-token"}}}
+    expected_env = {"GITLAB_TOKEN": "test-gl-token"}
 
     async def setup_after_prep(self, module_test):
+        self.runs = []
+
         async def mock_run(*command, **kwargs):
             cmd = command[0] if len(command) == 1 and isinstance(command[0], list) else list(command)
             if "trajan" in cmd:
@@ -159,15 +184,14 @@ class TestTrajanGitlab(ModuleTestBase):
                 assert "--project" in cmd
                 project_idx = cmd.index("--project")
                 assert cmd[project_idx + 1] == "someorg/somerepo"
-                assert "--token" in cmd
-                token_idx = cmd.index("--token")
-                assert cmd[token_idx + 1] == "test-gl-token"
+                self.runs.append((cmd, kwargs.get("env") or {}))
                 return CompletedProcess(cmd, 0, trajan_gitlab_output, "")
             return CompletedProcess(cmd, 1, "", "")
 
         module_test.monkeypatch.setattr(module_test.scan.helpers, "run", mock_run)
 
     def check(self, module_test, events):
+        assert_secrets_via_env(self.runs, self.expected_env)
         findings = [e for e in events if e.type == "FINDING"]
         assert len(findings) == 1, f"Expected 1 FINDING, got {len(findings)}"
         finding = findings[0]
@@ -180,8 +204,11 @@ class TestTrajanAdo(ModuleTestBase):
     targets = ["https://dev.azure.com/myorg/myproject/_git/myrepo"]
     modules_overrides = ["trajan"]
     config_overrides = {"modules": {"trajan": {"ado_token": "test-ado-token"}}}
+    expected_env = {"AZURE_DEVOPS_PAT": "test-ado-token"}
 
     async def setup_after_prep(self, module_test):
+        self.runs = []
+
         async def mock_run(*command, **kwargs):
             cmd = command[0] if len(command) == 1 and isinstance(command[0], list) else list(command)
             if "trajan" in cmd:
@@ -192,15 +219,14 @@ class TestTrajanAdo(ModuleTestBase):
                 assert "--repo" in cmd
                 repo_idx = cmd.index("--repo")
                 assert cmd[repo_idx + 1] == "myproject/myrepo"
-                assert "--token" in cmd
-                token_idx = cmd.index("--token")
-                assert cmd[token_idx + 1] == "test-ado-token"
+                self.runs.append((cmd, kwargs.get("env") or {}))
                 return CompletedProcess(cmd, 0, trajan_ado_output, "")
             return CompletedProcess(cmd, 1, "", "")
 
         module_test.monkeypatch.setattr(module_test.scan.helpers, "run", mock_run)
 
     def check(self, module_test, events):
+        assert_secrets_via_env(self.runs, self.expected_env)
         findings = [e for e in events if e.type == "FINDING"]
         assert len(findings) == 1, f"Expected 1 FINDING, got {len(findings)}"
         finding = findings[0]
@@ -213,8 +239,11 @@ class TestTrajanJfrog(ModuleTestBase):
     targets = ["https://mycompany.jfrog.io/artifactory/libs-release"]
     modules_overrides = ["trajan"]
     config_overrides = {"modules": {"trajan": {"jfrog_token": "test-jfrog-token"}}}
+    expected_env = {"JFROG_TOKEN": "test-jfrog-token"}
 
     async def setup_after_prep(self, module_test):
+        self.runs = []
+
         async def mock_run(*command, **kwargs):
             cmd = command[0] if len(command) == 1 and isinstance(command[0], list) else list(command)
             if "trajan" in cmd:
@@ -223,15 +252,14 @@ class TestTrajanJfrog(ModuleTestBase):
                 url_idx = cmd.index("--url")
                 assert cmd[url_idx + 1] == "https://mycompany.jfrog.io"
                 assert "--secrets" in cmd
-                assert "--token" in cmd
-                token_idx = cmd.index("--token")
-                assert cmd[token_idx + 1] == "test-jfrog-token"
+                self.runs.append((cmd, kwargs.get("env") or {}))
                 return CompletedProcess(cmd, 0, trajan_jfrog_output, "")
             return CompletedProcess(cmd, 1, "", "")
 
         module_test.monkeypatch.setattr(module_test.scan.helpers, "run", mock_run)
 
     def check(self, module_test, events):
+        assert_secrets_via_env(self.runs, self.expected_env)
         findings = [e for e in events if e.type == "FINDING"]
         assert len(findings) == 2, f"Expected 2 FINDINGs (1 artifact + 1 build secret), got {len(findings)}"
         artifact_findings = [e for e in findings if "Artifact Secret" in e.data["name"]]
@@ -250,8 +278,10 @@ class TestTrajanJenkins(ModuleTestBase):
     targets = ["blacklanternsecurity.com"]
     modules_overrides = ["trajan"]
     config_overrides = {"modules": {"trajan": {"jenkins_token": "test-jenkins-token"}}}
+    expected_env = {"JENKINS_TOKEN": "test-jenkins-token"}
 
     async def setup_after_prep(self, module_test):
+        self.runs = []
         # Inject a TECHNOLOGY event as if gowitness/shodan detected Jenkins
         tech_event = module_test.scan.make_event(
             {
@@ -274,15 +304,14 @@ class TestTrajanJenkins(ModuleTestBase):
                 assert "--repo" in cmd
                 repo_idx = cmd.index("--repo")
                 assert cmd[repo_idx + 1] == "deploy-pipeline"
-                assert "--token" in cmd
-                token_idx = cmd.index("--token")
-                assert cmd[token_idx + 1] == "test-jenkins-token"
+                self.runs.append((cmd, kwargs.get("env") or {}))
                 return CompletedProcess(cmd, 0, trajan_jenkins_output, "")
             return CompletedProcess(cmd, 1, "", "")
 
         module_test.monkeypatch.setattr(module_test.scan.helpers, "run", mock_run)
 
     def check(self, module_test, events):
+        assert_secrets_via_env(self.runs, self.expected_env)
         findings = [e for e in events if e.type == "FINDING"]
         assert len(findings) == 1, f"Expected 1 FINDING, got {len(findings)}"
         finding = findings[0]
@@ -296,8 +325,10 @@ class TestTrajanJfrogTechnology(ModuleTestBase):
     targets = ["blacklanternsecurity.com"]
     modules_overrides = ["trajan"]
     config_overrides = {"modules": {"trajan": {"jfrog_token": "test-jfrog-token"}}}
+    expected_env = {"JFROG_TOKEN": "test-jfrog-token"}
 
     async def setup_after_prep(self, module_test):
+        self.runs = []
         # Inject an "artifactory" TECHNOLOGY event on a self-hosted instance
         tech_event = module_test.scan.make_event(
             {
@@ -318,18 +349,36 @@ class TestTrajanJfrogTechnology(ModuleTestBase):
                 url_idx = cmd.index("--url")
                 assert cmd[url_idx + 1] == "https://artifacts.blacklanternsecurity.com"
                 assert "--secrets" in cmd
-                assert "--token" in cmd
-                token_idx = cmd.index("--token")
-                assert cmd[token_idx + 1] == "test-jfrog-token"
+                self.runs.append((cmd, kwargs.get("env") or {}))
                 return CompletedProcess(cmd, 0, trajan_jfrog_output, "")
             return CompletedProcess(cmd, 1, "", "")
 
         module_test.monkeypatch.setattr(module_test.scan.helpers, "run", mock_run)
 
     def check(self, module_test, events):
+        assert_secrets_via_env(self.runs, self.expected_env)
         findings = [e for e in events if e.type == "FINDING"]
         assert len(findings) == 2, f"Expected 2 FINDINGs (1 artifact + 1 build secret), got {len(findings)}"
         artifact_findings = [e for e in findings if "Artifact Secret" in e.data["name"]]
         assert len(artifact_findings) == 1
         build_findings = [e for e in findings if "Build Secret" in e.data["name"]]
         assert len(build_findings) == 1
+
+
+class TestTrajanJenkinsBasicAuth(TestTrajanJenkins):
+    """A configured Jenkins username/password reaches trajan even when the operator's environment has its own JENKINS_TOKEN."""
+
+    config_overrides = {
+        "modules": {"trajan": {"jenkins_username": "test-jenkins-user", "jenkins_password": "test-jenkins-pass"}}
+    }
+    expected_env = {"JENKINS_USERNAME": "test-jenkins-user", "JENKINS_PASSWORD": "test-jenkins-pass"}
+
+    async def setup_after_prep(self, module_test):
+        # trajan prefers JENKINS_TOKEN over JENKINS_PASSWORD, so an inherited one would silently replace the configured password
+        module_test.monkeypatch.setenv("JENKINS_TOKEN", "decoy-inherited-token")
+        await super().setup_after_prep(module_test)
+
+    def check(self, module_test, events):
+        super().check(module_test, events)
+        for cmd, env in self.runs:
+            assert "JENKINS_TOKEN" not in env, "an inherited JENKINS_TOKEN would override the configured password"
