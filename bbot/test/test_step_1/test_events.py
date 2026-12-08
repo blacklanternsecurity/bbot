@@ -1034,6 +1034,33 @@ async def test_event_discovery_context():
 
 
 @pytest.mark.asyncio
+async def test_url_template_segment(bbot_scanner):
+    # a URL with an unfilled {placeholder} path segment is never visited, and neither is anything found under it
+    scan = bbot_scanner(config={"url_querystring_remove": False})
+    await scan._prep()
+    for url in (
+        "http://www.evilcorp.com/search/{search_term_string}",
+        "http://www.evilcorp.com/search/%7Bsearch_term_string%7D/jobs/",
+        "http://www.evilcorp.com/users/%7buser_id%7d/entitlements",
+    ):
+        event = scan.make_event(url, "URL_UNVERIFIED", parent=scan.root_event)
+        assert "spider-max" in event.tags, url
+    child = scan.make_event("http://www.evilcorp.com/search/", "URL_UNVERIFIED", parent=event)
+    assert "spider-max" in child.tags
+
+    # braces inside a segment or in the query string are not a template segment
+    for url in (
+        "http://www.evilcorp.com/a%7Bb%7Dc/",
+        "http://www.evilcorp.com/{a}b",
+        "http://www.evilcorp.com/search?q={search_term_string}",
+    ):
+        event = scan.make_event(url, "URL_UNVERIFIED", parent=scan.root_event)
+        assert "spider-max" not in event.tags, url
+
+    await scan._cleanup()
+
+
+@pytest.mark.asyncio
 async def test_event_web_spider_distance(bbot_scanner):
     # make sure web spider distance inheritance works as intended
     # and we don't have any runaway situations with SOCIAL events + URLs

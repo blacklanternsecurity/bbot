@@ -1417,6 +1417,8 @@ class OPEN_UDP_PORT(OPEN_TCP_PORT):
 
 class URL_UNVERIFIED(DictHostEvent):
     _status_code_regex = re.compile(r"^status-(\d{1,3})$")
+    # a whole path segment that is an unfilled template variable, like schema.org's /search/{search_term_string}
+    _url_template_segment_regex = re.compile(r"/(?:\{|%7B)[A-Za-z_][\w.-]*(?:\}|%7D)(?=/|$)", re.I)
 
     __slots__ = [
         "web_spider_distance",
@@ -1462,6 +1464,10 @@ class URL_UNVERIFIED(DictHostEvent):
         url = data.get("url", "")
         self.parsed_url = self.validators.validate_url_parsed(url)
         data["url"] = self.parsed_url.geturl()
+
+        # a template is not a page; spider-max keeps http from visiting it or anything found under it
+        if self._url_template_segment_regex.search(self.parsed_url.path):
+            self.add_tag("spider-max")
 
         self._set_url_extension()
 
