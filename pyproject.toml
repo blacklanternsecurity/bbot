@@ -74,7 +74,7 @@ dev = [
     "pytest-httpserver>=1.0.11,<2",
     "pytest>=8.3.1,<10",
     "pytest-asyncio==1.5.0",
-    "uvicorn>=0.32,<0.55",
+    "uvicorn>=0.32,<0.56",
     "fastapi>=0.115.5,<0.166.0",
     "pytest-benchmark>=4,<6",
     "pytest-xdist>=3.6,<4",
