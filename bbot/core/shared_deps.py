@@ -170,6 +170,26 @@ DEP_JAVA = [
         "become": True,
         "when": "ansible_facts['os_family'] == 'Alpine' and java_installed.rc != 0",
     },
+    # macOS ships a /usr/bin/java stub that exists even when no JRE is installed, so run it to find out
+    {
+        "name": "Check if Java works (macOS)",
+        "command": "java -version",
+        "register": "java_works",
+        "when": "ansible_facts['os_family'] == 'Darwin'",
+        "ignore_errors": True,
+    },
+    {
+        "name": "Install latest JRE (macOS)",
+        "package": {"name": ["openjdk"], "state": "present"},
+        "become": True,
+        "when": "ansible_facts['os_family'] == 'Darwin' and java_works.rc != 0",
+    },
+    # Homebrew's openjdk is keg-only, so put its java on BBOT's PATH
+    {
+        "name": "Link Homebrew JRE into BBOT tools (macOS)",
+        "shell": 'ln -sf "$(brew --prefix openjdk)/bin/java" "#{BBOT_TOOLS}/java"',
+        "when": "ansible_facts['os_family'] == 'Darwin' and java_works.rc != 0",
+    },
 ]
 
 # shared module dependencies -- chromium, java, etc.

@@ -22,6 +22,7 @@ from importlib.metadata import PackageNotFoundError, version as installed_versio
 from packaging.requirements import InvalidRequirement, Requirement
 
 from bbot import __version__
+from . import darwin
 from ..misc import can_sudo_without_password, os_platform, rm_at_exit, get_python_constraints
 
 log = logging.getLogger("bbot.core.helpers.depsinstaller")
@@ -114,8 +115,28 @@ class DepsInstaller:
                 "when": "ansible_facts['os_family'] == 'FreeBSD'",
                 "ignore_errors": True,
             },
+            {
+                "name": "Install OpenSSL library and development headers (macOS)",
+                "package": {"name": ["openssl"], "state": "present"},
+                "become": True,
+                "when": "ansible_facts['os_family'] == 'Darwin'",
+                "ignore_errors": True,
+            },
         ],
     }
+
+    # where each platform's package manager puts the OpenSSL development headers
+    OPENSSL_HEADERS = {
+        "darwin": [
+            # Homebrew on Apple Silicon, then on Intel
+            "/opt/homebrew/opt/openssl/include/openssl/ssl.h",
+            "/usr/local/opt/openssl/include/openssl/ssl.h",
+        ],
+    }
+    OPENSSL_HEADERS_DEFAULT = [
+        "/usr/include/openssl/ssl.h",
+        "/usr/local/include/openssl/ssl.h",
+    ]
 
     def __init__(self, parent_helper):
         self.parent_helper = parent_helper
@@ -228,8 +249,14 @@ class DepsInstaller:
         succeeded.sort()
         return succeeded, []
 
+    @property
+    def core_deps(self):
+        if self.os_platform == "darwin":
+            return {**self.CORE_DEPS, **darwin.CORE_DEPS}
+        return self.CORE_DEPS
+
     def _core_deps_cached(self):
-        core_deps_hash = str(mmh3.hash(orjson.dumps(self.CORE_DEPS, option=orjson.OPT_SORT_KEYS)))
+        core_deps_hash = str(mmh3.hash(orjson.dumps(self.core_deps, option=orjson.OPT_SORT_KEYS)))
         return (self.parent_helper.cache_dir / core_deps_hash).exists()
 
     def _module_hash(self, preloaded):
@@ -428,8 +455,14 @@ class DepsInstaller:
 
     def apt_install(self, packages):
         """
-        Install packages with the OS's default package manager (apt, pacman, dnf, etc.)
+        Install packages with the OS's default package manager (apt, pacman, dnf, Homebrew, etc.)
         """
+        if self.os_platform == "darwin":
+            packages = darwin.homebrew_packages(packages)
+            if not packages:
+                return True
+            if not self._homebrew_available():
+                return False
         args, kwargs = self._make_apt_ansible_args(packages)
         success, err = self.ansible_run(module="package", args=args, **kwargs)
         if success:
@@ -483,7 +516,7 @@ class DepsInstaller:
         if success:
             log.info(f"Successfully ran {len(tasks):,} Ansible tasks for {module}")
         else:
-            log.error(f"Failed to run Ansible tasks for {module}")
+            log.error(f"Failed to run Ansible tasks for {module}{f': {err}' if err else ''}")
         return success
 
     def _discard_corrupt_fact_cache(self):
@@ -510,14 +543,10 @@ class DepsInstaller:
         log.debug(f"ansible_run(module={module}, args={args}, ansible_args={ansible_args})")
         playbook = None
         if tasks:
-            for task in tasks:
-                if "package" in task:
-                    # special case for macos
-                    if self.os_platform == "darwin":
-                        # don't sudo brew
-                        task["become"] = False
-                        # brew doesn't support update_cache
-                        task["package"].pop("update_cache", "")
+            if self.os_platform == "darwin":
+                tasks = darwin.adapt_tasks(tasks)
+                if any("package" in task for task in tasks) and not self._homebrew_available():
+                    return False, "Homebrew is not installed"
             playbook = {"hosts": "all", "tasks": tasks}
             log.debug(json.dumps(playbook, indent=2))
         if self._sudo_password is not None:
@@ -567,6 +596,18 @@ class DepsInstaller:
             shutil.rmtree(self.ansible_artifact_dir / ident, ignore_errors=True)
         return success, err
 
+    def _homebrew_available(self):
+        """
+        On macOS, OS packages come from Homebrew. Say so plainly if it's missing, rather than
+        letting Ansible fail on every package task.
+        """
+        if self.parent_helper.which("brew"):
+            return True
+        log.error(
+            f"Homebrew is required to install OS packages on macOS. Install it from {darwin.HOMEBREW_URL}, then rerun with --retry-deps."
+        )
+        return False
+
     def read_setup_status(self):
         setup_status = {}
         if self.setup_status_cache.is_file():
@@ -603,7 +644,7 @@ class DepsInstaller:
                 sleep(0.1)
                 try:
                     _sudo_password = getpass.getpass(prompt="[USER] Please enter sudo password: ")
-                except OSError:
+                except (OSError, EOFError):
                     log.error("Unable to read sudo password (no TTY). Set BBOT_SUDO_PASS env var.")
                     return
                 if self.parent_helper.verify_sudo_password(_sudo_password):
@@ -622,13 +663,8 @@ class DepsInstaller:
             # look for the actual header. the openssl binary is NOT a proxy: many minimal
             # images (e.g. python:3.11-slim) ship openssl but not the -dev headers, and
             # anything that compiles against libssl needs the header.
-            return any(
-                Path(p).exists()
-                for p in [
-                    "/usr/include/openssl/ssl.h",
-                    "/usr/local/include/openssl/ssl.h",
-                ]
-            )
+            headers = self.OPENSSL_HEADERS.get(self.os_platform, self.OPENSSL_HEADERS_DEFAULT)
+            return any(Path(p).exists() for p in headers)
         return bool(self.parent_helper.which(command))
 
     async def _batch_pip_install(self, modules):
@@ -713,7 +749,7 @@ class DepsInstaller:
 
     async def install_core_deps(self):
         # skip if we've already successfully installed core deps for this definition
-        core_deps_hash = str(mmh3.hash(orjson.dumps(self.CORE_DEPS, option=orjson.OPT_SORT_KEYS)))
+        core_deps_hash = str(mmh3.hash(orjson.dumps(self.core_deps, option=orjson.OPT_SORT_KEYS)))
         core_deps_cache_file = self.parent_helper.cache_dir / core_deps_hash
         if core_deps_cache_file.exists():
             log.debug("Skipping core dependency installation (cache hit)")
@@ -723,7 +759,7 @@ class DepsInstaller:
         to_install_friendly = set()
         playbook = []
         # check which commands are missing
-        for command, package_name_or_playbook in self.CORE_DEPS.items():
+        for command, package_name_or_playbook in self.core_deps.items():
             if self._core_dep_satisfied(command):
                 continue
             to_install_friendly.add(command)
@@ -766,7 +802,8 @@ class DepsInstaller:
             self.parent_helper.tldextract("evilcorp.co.uk")
             # run playbook
             log.info(f"Installing core BBOT dependencies: {','.join(sorted(to_install_friendly))}")
-            self.ensure_root()
+            if self.os_platform != "darwin" or darwin.needs_root(playbook):
+                self.ensure_root()
             success, _ = self.ansible_run(tasks=playbook)
             overall_success &= success
 

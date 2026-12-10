@@ -21,6 +21,7 @@ from bbot.logger import log_to_stderr
 
 from .flags import flag_descriptions
 from .shared_deps import SHARED_DEPS
+from .helpers.depsinstaller import darwin as darwin_deps
 from .helpers.misc import (
     list_files,
     sha1,
@@ -46,7 +47,7 @@ bbot_code_dir = Path(__file__).parent.parent
 # Bump when the preloader's output schema or validation rules change. Folded
 # into the per-module cache_key so stale entries from older bbot versions get
 # rebuilt instead of silently bypassing new checks.
-PRELOAD_CACHE_VERSION = 3
+PRELOAD_CACHE_VERSION = 4
 
 
 _UNEVALUATED = object()
@@ -924,9 +925,6 @@ class ModuleLoader:
         for task in ansible_tasks:
             if "become" not in task:
                 task["become"] = False
-            # don't sudo brew
-            elif os_platform() == "darwin" and ("package" in task and task.get("become", False) is True):
-                task["become"] = False
 
         preloaded_data = {
             "path": str(module_file.resolve()),
@@ -962,6 +960,10 @@ class ModuleLoader:
                 raise BBOTError(
                     f'Error while preloading module "{module_file}": No shared dependency named "{dep_common}" (choices: {common_choices})'
                 )
+        if os_platform() == "darwin":
+            # Homebrew never runs as root, and tasks for other platforms never run at all
+            preloaded_data["sudo"] = darwin_deps.needs_root(ansible_task_list)
+            return preloaded_data
         for ansible_task in ansible_task_list:
             if any(x is True for x in search_dict_by_key("become", ansible_task)) or any(
                 x is True for x in search_dict_by_key("ansible_become", ansible_tasks)
