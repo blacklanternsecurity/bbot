@@ -121,14 +121,24 @@ class nuclei(BaseModule):
     deps_pip = ["pyyaml~=6.0"]
     in_scope_only = True
     _batch_size = 200
+    # nuclei's HOME, where the platform needs one to keep its state out of the user's (see setup())
+    nuclei_home = None
 
     async def setup(self):
         # All nuclei state lives under one bbot-owned dir so we can wipe it on
         # corruption without touching the user's own ~/.config/nuclei. See
         # _nuclei_env() for how the subprocess env pins config/cache here.
         self.nuclei_state_dir = self.helpers.tools_dir / "nuclei-state"
-        self.nuclei_config_dir = self.nuclei_state_dir / "config"
-        self.nuclei_cache_dir = self.nuclei_state_dir / "cache"
+        if self.helpers.os_platform() == "darwin":
+            # Go ignores XDG_{CONFIG,CACHE}_HOME on macOS and uses $HOME/Library instead, so there
+            # _nuclei_env() makes the state dir nuclei's HOME. Without one, nuclei writes its config
+            # and cache into the current directory.
+            self.nuclei_home = self.nuclei_state_dir
+            self.nuclei_config_dir = self.nuclei_state_dir / "Library" / "Application Support"
+            self.nuclei_cache_dir = self.nuclei_state_dir / "Library" / "Caches"
+        else:
+            self.nuclei_config_dir = self.nuclei_state_dir / "config"
+            self.nuclei_cache_dir = self.nuclei_state_dir / "cache"
         self.nuclei_templates_dir = self.nuclei_state_dir / "templates"
         # built-in template profiles ship inside the templates repo
         self.profiles_dir = self.nuclei_templates_dir / "profiles"
@@ -462,6 +472,8 @@ class nuclei(BaseModule):
         env = {k: v for k, v in os.environ.items() if k in keep}
         env["XDG_CONFIG_HOME"] = str(self.nuclei_config_dir)
         env["XDG_CACHE_HOME"] = str(self.nuclei_cache_dir)
+        if self.nuclei_home is not None:
+            env["HOME"] = str(self.nuclei_home)
         return env
 
     def _nuclei_update_env(self):

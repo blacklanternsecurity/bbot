@@ -648,3 +648,51 @@ async def test_depsinstaller_sudo_prompt_without_tty(monkeypatch, bbot_scanner, 
         assert "Set BBOT_SUDO_PASS" in caplog.text
     finally:
         await scan._cleanup()
+
+
+@pytest.mark.parametrize(
+    "os_platform,cpu_arch,node_platform,legba_platform",
+    [
+        ("linux", "x86_64", "linux-x64", "linux-x86_64"),
+        ("linux", "aarch64", "linux-arm64", "linux-arm64"),
+        ("darwin", "arm64", "darwin-arm64", "apple-darwin-arm64"),
+        ("darwin", "x86_64", "darwin-x64", "apple-darwin-x86_64"),
+    ],
+)
+def test_binary_download_platforms(os_platform, cpu_arch, node_platform, legba_platform):
+    """Tools that name their release builds their own way get the right build for each platform."""
+    import jinja2
+    from bbot.core import modules
+    from bbot.core.modules import MODULE_LOADER
+    from bbot.core.helpers.misc import search_format_dict
+
+    rust_arch = "arm64" if cpu_arch == "aarch64" else cpu_arch
+    golang_arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(cpu_arch, cpu_arch)
+    variables = {
+        "BBOT_OS_PLATFORM": os_platform,
+        "BBOT_OS": "macOS" if os_platform == "darwin" else os_platform,
+        "BBOT_CPU_ARCH": cpu_arch,
+        "BBOT_CPU_ARCH_RUST": rust_arch,
+        "BBOT_CPU_ARCH_GOLANG": golang_arch,
+    }
+    # preload straight from disk, since scans substitute this machine's values into the shared loader
+    modules_dir = Path(modules.__file__).parent.parent / "modules"
+    preloaded = {m: MODULE_LOADER.preload_module(modules_dir / f"{m}.py") for m in ("retirejs", "legba", "trajan")}
+
+    def facts(module):
+        tasks = search_format_dict(preloaded[module]["deps"]["ansible"], **variables)
+        set_fact = next(task["set_fact"] for task in tasks if "set_fact" in task)
+        return {k: jinja2.Template(v).render() for k, v in set_fact.items()}, tasks
+
+    # Node.js: node-v<version>-<os>-<arch>
+    retirejs_facts, _ = facts("retirejs")
+    assert retirejs_facts["node_platform"] == node_platform
+
+    # legba: macOS builds are "apple-darwin", and there are none for Intel Macs, which use Homebrew
+    legba_facts, _ = facts("legba")
+    assert legba_facts["legba_platform"] == legba_platform
+    assert legba_facts["legba_from_homebrew"] == str(os_platform == "darwin" and cpu_arch == "x86_64")
+
+    # trajan publishes darwin_<arch> builds
+    trajan_tasks = search_format_dict(preloaded["trajan"]["deps"]["ansible"], **variables)
+    assert trajan_tasks[0]["unarchive"]["src"].endswith(f"_{os_platform}_{golang_arch}.tar.gz")

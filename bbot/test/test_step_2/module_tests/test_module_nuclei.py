@@ -234,9 +234,11 @@ class TestNucleiEnvIsolation(TestNucleiManual):
                 assert k not in env, f"{k} leaked into nuclei subprocess env"
         assert env["XDG_CONFIG_HOME"] == str(nuclei.nuclei_config_dir)
         assert env["XDG_CACHE_HOME"] == str(nuclei.nuclei_cache_dir)
-        # HOME is intentionally NOT forwarded — nuclei must rely on the XDG
-        # vars we set, not on the user's home dir.
-        assert "HOME" not in env
+        # The user's HOME is intentionally NOT forwarded — nuclei must rely on the XDG
+        # vars we set, not on the user's home dir. On macOS, where Go ignores XDG, its
+        # HOME is nuclei's own state dir.
+        expected_home = str(nuclei.nuclei_state_dir) if nuclei.helpers.os_platform() == "darwin" else None
+        assert env.get("HOME") == expected_home
         # The template update is the one call that gets GITHUB_TOKEN, and only that.
         update_env = nuclei._nuclei_update_env()
         assert update_env["GITHUB_TOKEN"] == self.leaky_env["GITHUB_TOKEN"]
@@ -247,7 +249,7 @@ class TestNucleiEnvIsolation(TestNucleiManual):
                 assert update_env.get(k) != v, f"{k} leaked user value into the template update env"
             else:
                 assert k not in update_env, f"{k} leaked into the template update env"
-        assert "HOME" not in update_env
+        assert update_env.get("HOME") == env.get("HOME")
 
 
 def test_nuclei_classify_update_stderr():
