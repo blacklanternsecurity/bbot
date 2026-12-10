@@ -26,6 +26,14 @@ DEP_CHROMIUM = [
         "when": "ansible_facts['os_family'] == 'Debian' and not (ansible_facts['distribution'] == 'Ubuntu' and ansible_facts['distribution_version'] == '24.04')",
         "ignore_errors": True,
     },
+    # Chromium publishes no Linux arm64 snapshots, so arm64 Debian gets its own package (Ubuntu's is a snap)
+    {
+        "name": "Install Chromium (Debian arm64)",
+        "package": {"name": "chromium", "state": "present"},
+        "become": True,
+        "when": "ansible_facts['distribution'] == 'Debian' and ansible_facts['architecture'] == 'aarch64'",
+        "ignore_errors": True,
+    },
     {
         "name": "Get latest Chromium version (Debian)",
         "uri": {
@@ -33,7 +41,7 @@ DEP_CHROMIUM = [
             "return_content": True,
         },
         "register": "chromium_version",
-        "when": "ansible_facts['os_family'] == 'Debian'",
+        "when": "ansible_facts['os_family'] == 'Debian' and ansible_facts['architecture'] == 'x86_64'",
         "ignore_errors": True,
     },
     {
@@ -62,7 +70,7 @@ DEP_CHROMIUM = [
             "dest": "#{BBOT_TOOLS}",
             "creates": "#{BBOT_TOOLS}/chrome-linux",
         },
-        "when": "ansible_facts['os_family'] == 'Debian'",
+        "when": "ansible_facts['os_family'] == 'Debian' and ansible_facts['architecture'] == 'x86_64'",
         "ignore_errors": True,
     },
     {
@@ -90,13 +98,13 @@ DEP_CHROMIUM = [
     {
         "name": "Chown chrome_sandbox to root:root",
         "command": {"cmd": "chown -R root:root #{BBOT_TOOLS}/chrome-linux/chrome_sandbox"},
-        "when": "ansible_facts['os_family'] == 'Debian'",
+        "when": "ansible_facts['os_family'] == 'Debian' and ansible_facts['architecture'] == 'x86_64'",
         "become": True,
     },
     {
         "name": "Chmod chrome_sandbox to 4755",
         "command": {"cmd": "chmod -R 4755 #{BBOT_TOOLS}/chrome-linux/chrome_sandbox"},
-        "when": "ansible_facts['os_family'] == 'Debian'",
+        "when": "ansible_facts['os_family'] == 'Debian' and ansible_facts['architecture'] == 'x86_64'",
         "become": True,
     },
 ]
