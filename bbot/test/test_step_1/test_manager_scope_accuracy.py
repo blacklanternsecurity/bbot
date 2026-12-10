@@ -9,6 +9,8 @@ I know they suck but they exist for a reason. If one of these tests is failing f
 understand exactly what changed and why (and whether it's okay) before changing the test to match your results.
 """
 
+import socket
+
 from ..bbot_fixtures import *  # noqa: F401
 
 from ..conftest import FastShutdownHTTPServer, check_httpserver_errors
@@ -34,7 +36,19 @@ def bbot_other_httpservers():
         ("127.0.0.33", HTTPSERVER_PORT_ALT),
     ]
 
-    servers = [FastShutdownHTTPServer(host=host, port=port, threaded=True) for host, port in server_hosts]
+    # Linux routes all of 127.0.0.0/8 to the loopback interface, but macOS only configures 127.0.0.1
+    for host, _ in server_hosts:
+        with socket.socket() as s:
+            try:
+                s.bind((host, 0))
+            except OSError:
+                hosts = " ".join(h for h, _ in server_hosts)
+                pytest.skip(
+                    f"{host} is not a local address. On macOS, add the loopback aliases this test needs with: "
+                    f"for ip in {hosts}; do sudo ifconfig lo0 alias $ip up; done"
+                )
+
+    servers =[FastShutdownHTTPServer(host=host, port=port, threaded=True) for host, port in server_hosts]
     for server in servers:
         server.start()
 

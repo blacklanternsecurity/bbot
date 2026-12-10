@@ -44,20 +44,27 @@ class retirejs(BaseModule):
             return v.lower() if isinstance(v, str) else v
 
     deps_ansible = [
-        # Download Node.js binary (Linux x64)
+        # Node.js names its builds <os>-<arch>, e.g. linux-x64, linux-arm64, darwin-arm64
         {
-            "name": "Download Node.js binary (Linux x64)",
+            "name": "Determine Node.js platform",
+            "set_fact": {
+                "node_platform": "#{BBOT_OS_PLATFORM}-{{ {'x86_64': 'x64', 'aarch64': 'arm64'}.get('#{BBOT_CPU_ARCH}', '#{BBOT_CPU_ARCH}') }}"
+            },
+        },
+        # Download Node.js binary
+        {
+            "name": "Download Node.js binary",
             "get_url": {
-                "url": "https://nodejs.org/dist/v#{BBOT_MODULES_RETIREJS_NODE_VERSION}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-linux-x64.tar.xz",
-                "dest": "#{BBOT_TEMP}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-linux-x64.tar.xz",
+                "url": "https://nodejs.org/dist/v#{BBOT_MODULES_RETIREJS_NODE_VERSION}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-{{ node_platform }}.tar.xz",
+                "dest": "#{BBOT_TEMP}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-{{ node_platform }}.tar.xz",
                 "mode": "0644",
             },
         },
-        # Extract Node.js binary (x64)
+        # Extract Node.js binary
         {
-            "name": "Extract Node.js binary (x64)",
+            "name": "Extract Node.js binary",
             "unarchive": {
-                "src": "#{BBOT_TEMP}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-linux-x64.tar.xz",
+                "src": "#{BBOT_TEMP}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-{{ node_platform }}.tar.xz",
                 "dest": "#{BBOT_TOOLS}",
                 "remote_src": True,
             },
@@ -67,10 +74,10 @@ class retirejs(BaseModule):
             "name": "Remove existing node directory",
             "file": {"path": "#{BBOT_TOOLS}/node", "state": "absent"},
         },
-        # Rename extracted directory to 'node' (x64)
+        # Rename extracted directory to 'node'
         {
-            "name": "Rename Node.js directory (x64)",
-            "command": "mv #{BBOT_TOOLS}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-linux-x64 #{BBOT_TOOLS}/node",
+            "name": "Rename Node.js directory",
+            "command": "mv #{BBOT_TOOLS}/node-v#{BBOT_MODULES_RETIREJS_NODE_VERSION}-{{ node_platform }} #{BBOT_TOOLS}/node",
         },
         # Set permissions on entire Node.js bin directory
         {

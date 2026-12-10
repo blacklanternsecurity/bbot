@@ -456,3 +456,243 @@ def test_sql_modules_request_sqlalchemy_asyncio_extra():
             f"{module_name}.deps_pip must pull in greenlet "
             f"(via sqlmodel[asyncio] or an explicit greenlet dep), got {deps_pip}"
         )
+
+
+def test_darwin_homebrew_packages():
+    from bbot.core.helpers.depsinstaller import darwin
+
+    # tools from the Xcode Command Line Tools and the macOS SDK need nothing from Homebrew
+    assert darwin.homebrew_packages(["gcc", "git", "make", "libpcap"]) == []
+    # everything else keeps its name, in order, without duplicates
+    assert darwin.homebrew_packages(["autoconf", "gcc", "automake", "autoconf"]) == ["autoconf", "automake"]
+    # comma-separated strings, as some tasks use
+    assert darwin.homebrew_packages("chromium,xz, openssl") == ["xz", "openssl"]
+
+
+def test_darwin_adapt_tasks():
+    from bbot.core.helpers.depsinstaller import darwin
+    from bbot.core.shared_deps import DEP_MASSCAN
+
+    shell_task = {"name": "build", "command": {"cmd": "make"}, "become": True}
+    package_task = {
+        "name": "deps",
+        "package": {"name": ["gcc", "autoconf"], "state": "present", "update_cache": True},
+        "become": True,
+    }
+    tasks = [shell_task, package_task]
+    adapted = darwin.adapt_tasks(tasks)
+    # Homebrew refuses to run as root, has no update_cache, and gets its own package names
+    assert adapted == [
+        shell_task,
+        {"name": "deps", "package": {"name": ["autoconf"], "state": "present"}, "become": False},
+    ]
+    # the caller's tasks are left alone, since they're shared between scans
+    assert package_task["become"] is True
+    assert package_task["package"]["name"] == ["gcc", "autoconf"]
+
+    # a package task with nothing left to install is dropped: masscan builds against the macOS SDK.
+    # The Debian one stays, for Ansible to skip.
+    adapted = darwin.adapt_tasks(DEP_MASSCAN)
+    assert [t["name"] for t in adapted if "package" in t] == ["install os deps (Debian)"]
+    assert [t["name"] for t in adapted if "package" not in t] == [t["name"] for t in DEP_MASSCAN if "package" not in t]
+
+
+def test_darwin_task_can_run():
+    from bbot.core.helpers.depsinstaller import darwin
+
+    facts = {"os_family": "Darwin", "system": "Darwin", "distribution": "MacOSX", "architecture": "arm64"}
+    assert darwin.task_can_run({"name": "no condition"}, facts) is True
+    assert darwin.task_can_run({"when": "ansible_facts['os_family'] == 'Debian'"}, facts) is False
+    assert darwin.task_can_run({"when": "ansible_facts['os_family'] != 'Debian'"}, facts) is True
+    assert darwin.task_can_run({"when": "ansible_facts['architecture'] == 'x86_64'"}, facts) is False
+    # every condition in a list has to hold
+    assert darwin.task_can_run({"when": ["ansible_facts['os_family'] == 'Darwin'", "false"]}, facts) is False
+    # a variable registered by an earlier task can't be judged up front, so the task might run
+    assert darwin.task_can_run({"when": "java_installed.rc != 0"}, facts) is True
+    assert (
+        darwin.task_can_run({"when": "ansible_facts['os_family'] == 'Debian' and java_installed.rc != 0"}, facts)
+        is False
+    )
+
+
+def test_darwin_needs_root():
+    from bbot.core.helpers.depsinstaller import darwin
+    from bbot.core.shared_deps import SHARED_DEPS
+
+    # Homebrew never needs root, and neither does a Chromium snapshot download; the sudo
+    # tasks in the Chromium deps only run on Debian
+    for name, tasks in SHARED_DEPS.items():
+        assert darwin.needs_root(tasks) is False, f"shared dependency {name} would prompt for sudo on macOS"
+    assert darwin.needs_root([{"name": "x", "command": "true", "become": True}]) is True
+    assert (
+        darwin.needs_root(
+            [{"name": "x", "command": "true", "become": True, "when": "ansible_facts['os_family'] == 'Debian'"}]
+        )
+        is False
+    )
+
+
+def test_darwin_module_preload_sudo(monkeypatch):
+    """On macOS, a module only asks for sudo when one of its tasks would actually run with it."""
+    from bbot.core import modules
+    from bbot.core.modules import MODULE_LOADER
+
+    gowitness = Path(modules.__file__).parent.parent / "modules" / "gowitness.py"
+    portscan = Path(modules.__file__).parent.parent / "modules" / "portscan.py"
+    # on Linux, both install packages with sudo
+    monkeypatch.setattr(modules, "os_platform", lambda: "linux")
+    assert MODULE_LOADER.preload_module(gowitness)["sudo"] is True
+    assert MODULE_LOADER.preload_module(portscan)["sudo"] is True
+    monkeypatch.setattr(modules, "os_platform", lambda: "darwin")
+    assert MODULE_LOADER.preload_module(gowitness)["sudo"] is False
+    assert MODULE_LOADER.preload_module(portscan)["sudo"] is False
+
+
+@pytest.mark.asyncio
+async def test_depsinstaller_darwin_core_deps(monkeypatch, bbot_scanner):
+    scan = bbot_scanner("127.0.0.1")
+    await scan._prep()
+    installer = scan.helpers.depsinstaller
+    from bbot.core.helpers.depsinstaller import darwin
+
+    try:
+        # Linux keeps the core deps it always had
+        monkeypatch.setattr(installer, "os_platform", "linux")
+        assert installer.core_deps == installer.CORE_DEPS
+        # macOS adds GNU tar, which Ansible's unarchive needs for tarballs
+        monkeypatch.setattr(installer, "os_platform", "darwin")
+        assert installer.core_deps["gtar"] == "gnu-tar"
+        assert set(installer.CORE_DEPS).issubset(installer.core_deps)
+
+        # installing core deps on macOS goes through Homebrew, without asking for a sudo password
+        ensure_root_calls = []
+        playbooks = []
+        monkeypatch.setattr(installer, "ensure_root", lambda *a, **kw: ensure_root_calls.append(a))
+        monkeypatch.setattr(installer, "_core_dep_satisfied", lambda command: command not in ("gtar", "xz"))
+        monkeypatch.setattr(installer, "ansible_run", lambda tasks: playbooks.append(tasks) or (True, ""))
+        monkeypatch.setattr(installer.parent_helper, "cache_dir", installer.data_dir)
+        await installer.install_core_deps()
+        assert ensure_root_calls == []
+        assert len(playbooks) == 1
+        adapted = [task for task in darwin.adapt_tasks(playbooks[0]) if darwin.task_can_run(task)]
+        installed = sorted(name for task in adapted if "package" in task for name in task["package"]["name"])
+        assert installed == ["gnu-tar", "xz"]
+        assert not any(task.get("become") for task in adapted)
+    finally:
+        await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_depsinstaller_darwin_without_homebrew(monkeypatch, bbot_scanner, caplog):
+    scan = bbot_scanner("127.0.0.1")
+    await scan._prep()
+    installer = scan.helpers.depsinstaller
+    from bbot.core.helpers.depsinstaller import installer as installer_module
+
+    def fake_run(**kwargs):
+        raise AssertionError("ansible should not run without Homebrew")
+
+    monkeypatch.setattr(installer_module, "run", fake_run)
+    monkeypatch.setattr(installer, "os_platform", "darwin")
+    monkeypatch.setattr(installer.parent_helper, "which", lambda binary: None)
+    try:
+        success, err = installer.ansible_run(tasks=[{"name": "x", "package": {"name": ["xz"]}, "become": True}])
+        assert success is False
+        assert "Homebrew" in err
+        assert "https://brew.sh" in caplog.text
+        assert installer.apt_install(["xz"]) is False
+        # nothing to install is not a failure, even without Homebrew
+        assert installer.apt_install(["gcc", "make"]) is True
+    finally:
+        await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_depsinstaller_openssl_headers(monkeypatch, bbot_scanner):
+    scan = bbot_scanner("127.0.0.1")
+    await scan._prep()
+    installer = scan.helpers.depsinstaller
+    try:
+        checked = []
+        monkeypatch.setattr(Path, "exists", lambda self: checked.append(str(self)) or False)
+        monkeypatch.setattr(installer, "os_platform", "darwin")
+        assert installer._core_dep_satisfied("openssl_dev_headers") is False
+        assert checked == installer.OPENSSL_HEADERS["darwin"]
+        checked.clear()
+        monkeypatch.setattr(installer, "os_platform", "linux")
+        assert installer._core_dep_satisfied("openssl_dev_headers") is False
+        assert checked == installer.OPENSSL_HEADERS_DEFAULT
+    finally:
+        await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_depsinstaller_sudo_prompt_without_tty(monkeypatch, bbot_scanner, caplog):
+    """Without a TTY, getpass reads stdin and raises EOFError at its end. That must not crash the scan."""
+    scan = bbot_scanner("127.0.0.1")
+    await scan._prep()
+    installer = scan.helpers.depsinstaller
+    from bbot.core.helpers.depsinstaller import installer as installer_module
+
+    def no_tty(*args, **kwargs):
+        raise EOFError
+
+    monkeypatch.delenv("BBOT_SUDO_PASS", raising=False)
+    monkeypatch.setattr(installer, "_sudo_password", None)
+    monkeypatch.setattr(installer_module.os, "geteuid", lambda: 1000)
+    monkeypatch.setattr(installer_module, "can_sudo_without_password", lambda: False)
+    monkeypatch.setattr(installer_module.getpass, "getpass", no_tty)
+    try:
+        installer.ensure_root("test needs root")
+        assert installer._sudo_password is None
+        assert "Set BBOT_SUDO_PASS" in caplog.text
+    finally:
+        await scan._cleanup()
+
+
+@pytest.mark.parametrize(
+    "os_platform,cpu_arch,node_platform,legba_platform",
+    [
+        ("linux", "x86_64", "linux-x64", "linux-x86_64"),
+        ("linux", "aarch64", "linux-arm64", "linux-arm64"),
+        ("darwin", "arm64", "darwin-arm64", "apple-darwin-arm64"),
+        ("darwin", "x86_64", "darwin-x64", "apple-darwin-x86_64"),
+    ],
+)
+def test_binary_download_platforms(os_platform, cpu_arch, node_platform, legba_platform):
+    """Tools that name their release builds their own way get the right build for each platform."""
+    import jinja2
+    from bbot.core import modules
+    from bbot.core.modules import MODULE_LOADER
+    from bbot.core.helpers.misc import search_format_dict
+
+    rust_arch = "arm64" if cpu_arch == "aarch64" else cpu_arch
+    golang_arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(cpu_arch, cpu_arch)
+    variables = {
+        "BBOT_OS_PLATFORM": os_platform,
+        "BBOT_OS": "macOS" if os_platform == "darwin" else os_platform,
+        "BBOT_CPU_ARCH": cpu_arch,
+        "BBOT_CPU_ARCH_RUST": rust_arch,
+        "BBOT_CPU_ARCH_GOLANG": golang_arch,
+    }
+    # preload straight from disk, since scans substitute this machine's values into the shared loader
+    modules_dir = Path(modules.__file__).parent.parent / "modules"
+    preloaded = {m: MODULE_LOADER.preload_module(modules_dir / f"{m}.py") for m in ("retirejs", "legba", "trajan")}
+
+    def facts(module):
+        tasks = search_format_dict(preloaded[module]["deps"]["ansible"], **variables)
+        set_fact = next(task["set_fact"] for task in tasks if "set_fact" in task)
+        return {k: jinja2.Template(v).render() for k, v in set_fact.items()}, tasks
+
+    # Node.js: node-v<version>-<os>-<arch>
+    retirejs_facts, _ = facts("retirejs")
+    assert retirejs_facts["node_platform"] == node_platform
+
+    # legba: macOS builds are "apple-darwin", and there are none for Intel Macs, which use Homebrew
+    legba_facts, _ = facts("legba")
+    assert legba_facts["legba_platform"] == legba_platform
+    assert legba_facts["legba_from_homebrew"] == str(os_platform == "darwin" and cpu_arch == "x86_64")
+
+    # trajan publishes darwin_<arch> builds
+    trajan_tasks = search_format_dict(preloaded["trajan"]["deps"]["ansible"], **variables)
+    assert trajan_tasks[0]["unarchive"]["src"].endswith(f"_{os_platform}_{golang_arch}.tar.gz")
