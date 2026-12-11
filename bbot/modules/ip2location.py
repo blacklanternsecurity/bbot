@@ -27,7 +27,7 @@ class IP2Location(BaseModule):
     _priority = 2
     suppress_dupes = False
 
-    base_url = "http://api.ip2location.io"
+    base_url = "https://api.ip2location.io"
 
     async def setup(self):
         self.lang = self.config.get("lang", "")
