@@ -1,4 +1,5 @@
 from .base import ModuleTestBase
+from bbot.modules.output.asset_inventory import Asset, _csv_escape
 from bbot.test.worker import HTTPSERVER_SSL_HOSTPORT, HTTPSERVER_SSL_PORT
 
 
@@ -97,3 +98,24 @@ class TestAsset_InventoryRecheck(TestAsset_Inventory):
         with open(filename) as f:
             content = f.read()
             assert "www.bbottest.notreal,,,127.0.0.1" in content
+
+
+def test_asset_inventory_csv_formula_escape():
+    # a scanned site controls its own <title>, and a cell starting with = + - @ runs as a formula
+    for title in ("=SUM(1,2)*7", "+1", "-1", "@SUM(1)", "\t=1", "\r=1"):
+        assert _csv_escape(title) == f"'{title}"
+    for plain in ("Welcome", "", "a=b", "'quoted", "200 -> https://example.com"):
+        assert _csv_escape(plain) == plain
+    # escaping is applied exactly once across a use_previous round trip
+    asset = Asset("www.bbottest.notreal", recheck=False)
+    row = {
+        "Host": "www.bbottest.notreal",
+        "Provider": _csv_escape("=cmd"),
+        "Technologies": _csv_escape("=HYPERLINK(1)") + "\nnginx",
+        "Findings": "",
+        "Custom": _csv_escape("@x"),
+    }
+    asset.absorb_csv_row(row)
+    assert asset.provider == "=cmd"
+    assert asset.technologies == {"=HYPERLINK(1)", "nginx"}
+    assert asset.custom_fields["Custom"] == "@x"

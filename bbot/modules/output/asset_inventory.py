@@ -150,7 +150,7 @@ class asset_inventory(CSV):
                 "DNS Records": ", ".join(sorted([str(r) for r in getattr(asset, "dns_records", [])])),
             }
             row.update(asset.custom_fields)
-            self.writerow(row)
+            self.writerow({k: _csv_escape(v) for k, v in row.items()})
 
         for header in ("Domains", "IP Addresses", "Open Ports"):
             table_header = [header, ""]
@@ -272,17 +272,17 @@ class Asset:
             ports = [i.strip() for i in row.get("Open Ports", "").split(",")]
             self.ports.update({i for i in ports if i and is_port(i)})
             # findings
-            findings = [i.strip() for i in row.get("Findings", "").splitlines()]
+            findings = [i.strip() for i in _csv_unescape(row.get("Findings", "")).splitlines()]
             self.findings.update({i for i in findings if i})
             # technologies
-            technologies = [i.strip() for i in row.get("Technologies", "").splitlines()]
+            technologies = [i.strip() for i in _csv_unescape(row.get("Technologies", "")).splitlines()]
             self.technologies.update({i for i in technologies if i})
             # risk rating
             risk_rating = row.get("Risk Rating", "").strip()
             if risk_rating and risk_rating.isdigit() and int(risk_rating) > self.risk_rating:
                 self.risk_rating = int(risk_rating)
             # provider
-            provider = row.get("Provider", "").strip()
+            provider = _csv_unescape(row.get("Provider", "")).strip()
             if provider:
                 self.provider = provider
         # custom fields
@@ -291,7 +291,7 @@ class Asset:
             # update the custom field if it doesn't clash with our main fields
             # and if the new value isn't blank
             if v and k not in asset_inventory.header_row:
-                self.custom_fields[k] = v
+                self.custom_fields[k] = _csv_unescape(v)
 
     def absorb_event(self, event):
         if not is_ip(event.host):
@@ -355,6 +355,22 @@ class Asset:
     @property
     def http_status_full(self):
         return str(self.http_status) + (f" -> {self.redirect_location}" if self.redirect_location else "")
+
+
+# A cell starting with one of these is a formula to Excel and LibreOffice, even inside CSV quotes
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_escape(value):
+    """Prefix a ' to a cell a spreadsheet would run as a formula (OWASP CSV injection guidance)"""
+    value = str(value)
+    return f"'{value}" if value.startswith(_FORMULA_PREFIXES) else value
+
+
+def _csv_unescape(value):
+    """Undo _csv_escape when reading a previous inventory, so use_previous doesn't stack prefixes"""
+    value = str(value)
+    return value[1:] if value.startswith("'") and value[1:].startswith(_FORMULA_PREFIXES) else value
 
 
 def _make_hostkey(host, ips):
