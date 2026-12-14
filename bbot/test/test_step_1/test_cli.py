@@ -6,6 +6,9 @@ from ..bbot_fixtures import *
 
 import bbot
 from bbot import cli
+from bbot.errors import BBOTArgumentError
+from bbot.scanner import Preset
+from bbot.scanner.preset.args import BBOTArgs
 
 
 @pytest.mark.asyncio
@@ -500,6 +503,37 @@ async def test_cli_customheaders(monkeypatch, caplog, capsys):
     result = await cli._main()
     assert result is None
     assert "Custom headers not formatted correctly (missing header name or value)" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_cli_repeated_list_options(monkeypatch, capsys):
+    """Giving any list option more than once is an error, never a silent overwrite."""
+    exit_codes = []
+    monkeypatch.setattr(sys, "exit", exit_codes.append)
+    monkeypatch.setattr(os, "_exit", lambda *args, **kwargs: True)
+
+    parser = BBOTArgs(Preset()).parser
+    list_options = [a.option_strings[0] for a in parser._actions if a.nargs in ("+", "*")]
+    assert {"-t", "-b", "-c", "-m", "-H", "-C"} <= set(list_options)
+    for flag in list_options:
+        with pytest.raises(BBOTArgumentError, match=f"^{flag} was given more than once"):
+            parser.parse_args([flag, "one=1", flag, "two=2"])
+
+    # all values after a single flag is still the supported form
+    parsed = parser.parse_args(["-c", "web.http_timeout=7", "dns.timeout=9"])
+    assert parsed.config == ["web.http_timeout=7", "dns.timeout=9"]
+
+    # the CLI stops with a usage error instead of running with half the config, and says why even under --silent
+    for silent in ([], ["-S"]):
+        exit_codes.clear()
+        argv = ["bbot", *silent, "-c", "web.http_timeout=7", "-c", "dns.timeout=9", "--current-preset"]
+        monkeypatch.setattr("sys.argv", argv)
+        result = await cli._main()
+        assert result is None
+        assert exit_codes == [2], f"Wrong exit status for {argv}"
+        assert "-c was given more than once. Put all of its values after a single -c." in capsys.readouterr().err, (
+            f"No reason given for {argv}"
+        )
 
 
 @pytest.mark.asyncio
