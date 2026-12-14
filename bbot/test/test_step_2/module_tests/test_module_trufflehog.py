@@ -6,11 +6,9 @@ import tarfile
 import subprocess
 from pathlib import Path
 
-import pytest
 from werkzeug.wrappers import Response
 
 from .base import ModuleTestBase
-from bbot.errors import ValidationError
 from bbot.modules.base import BaseModule
 from bbot.scanner.preset import Preset
 from bbot.test.bbot_fixtures import bbot_test_dir
@@ -1380,16 +1378,11 @@ class TestTrufflehog_Verify(ModuleTestBase):
 
 
 class TestTrufflehog_NoVerification(TestTrufflehog_Verify):
-    """With verify off, a credential is checked against nothing and reported as possible."""
+    """With verify off, a credential is checked against nothing and reported as possible, and only_verified is
+    ignored with a warning."""
 
     config_overrides = {
-        "modules": {
-            "trufflehog": {
-                "config": str(TestTrufflehog_Verify.trufflehog_config_path),
-                "verify": False,
-                "only_verified": False,
-            }
-        }
+        "modules": {"trufflehog": {"config": str(TestTrufflehog_Verify.trufflehog_config_path), "verify": False}}
     }
 
     def check(self, module_test, events):
@@ -1397,13 +1390,15 @@ class TestTrufflehog_NoVerification(TestTrufflehog_Verify):
         assert len(findings) == 1, findings
         assert "Possible Secret Found." in findings[0].data["description"]
         assert not self.verification_requests(module_test), "trufflehog checked the credential with verify off"
+        # the scan runs in the module_test fixture, so its log records belong to the setup phase
+        log_text = "\n".join(r.message for r in module_test.caplog.get_records("setup"))
+        assert "only_verified is ignored" in log_text, "Expected a warning that only_verified has no effect"
 
 
-def test_trufflehog_only_verified_needs_verify():
-    """Reporting only verified credentials with verification off is rejected before a scan starts."""
+def test_trufflehog_verify_off_alone_is_valid():
+    """Turning verification off is valid by itself, because each layer of config is validated without the others."""
     preset = Preset(modules=["trufflehog"], config={"modules": {"trufflehog": {"verify": False}}})
-    with pytest.raises(ValidationError, match="only_verified needs verify"):
-        preset.validate()
+    preset.validate()
 
 
 class TestTrufflehog_RAWText(ModuleTestBase):
