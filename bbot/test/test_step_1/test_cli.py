@@ -508,7 +508,8 @@ async def test_cli_customheaders(monkeypatch, caplog, capsys):
 @pytest.mark.asyncio
 async def test_cli_repeated_list_options(monkeypatch, capsys):
     """Giving any list option more than once is an error, never a silent overwrite."""
-    monkeypatch.setattr(sys, "exit", lambda *args, **kwargs: True)
+    exit_codes = []
+    monkeypatch.setattr(sys, "exit", exit_codes.append)
     monkeypatch.setattr(os, "_exit", lambda *args, **kwargs: True)
 
     parser = BBOTArgs(Preset()).parser
@@ -522,11 +523,17 @@ async def test_cli_repeated_list_options(monkeypatch, capsys):
     parsed = parser.parse_args(["-c", "web.http_timeout=7", "dns.timeout=9"])
     assert parsed.config == ["web.http_timeout=7", "dns.timeout=9"]
 
-    # the CLI stops and says why instead of running with half the config
-    monkeypatch.setattr("sys.argv", ["bbot", "-c", "web.http_timeout=7", "-c", "dns.timeout=9", "--current-preset"])
-    result = await cli._main()
-    assert result is None
-    assert "-c was given more than once. Put all of its values after a single -c." in capsys.readouterr().err
+    # the CLI stops with a usage error instead of running with half the config, and says why even under --silent
+    for silent in ([], ["-S"]):
+        exit_codes.clear()
+        argv = ["bbot", *silent, "-c", "web.http_timeout=7", "-c", "dns.timeout=9", "--current-preset"]
+        monkeypatch.setattr("sys.argv", argv)
+        result = await cli._main()
+        assert result is None
+        assert exit_codes == [2], f"Wrong exit status for {argv}"
+        assert "-c was given more than once. Put all of its values after a single -c." in capsys.readouterr().err, (
+            f"No reason given for {argv}"
+        )
 
 
 @pytest.mark.asyncio

@@ -103,8 +103,9 @@ async def _main():
         try:
             preset.parse_args()
         except BBOTArgumentError as e:
-            log_to_stderr(str(e), level="WARNING")
+            log_to_stderr(str(e), level="ERROR")
             log.trace(traceback.format_exc())
+            sys.exit(2)
             return
         # ensure arguments (-c config options etc.) are valid
         options = preset.args.parsed
