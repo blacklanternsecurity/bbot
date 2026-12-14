@@ -28,7 +28,7 @@ def _drop_crawl_loop_urls(urls, min_spread):
     A folder's depth spread is the average number of levels below it that each name below it appears at. An entry is a
     folder whose spread is above ``min_spread`` while its parent's isn't, and its loop names are the names found at more
     than ``min_spread`` levels below it. A loop starts at the folder directly above the first loop name of a URL that
-    goes on to use another, and URLs that use a loop name below a start are dropped. A start the list doesn't hold is
+    repeats a loop name, and URLs that use a loop name below a start are dropped. A start the list doesn't hold is
     added, so every loop leaves the folder it grew from. Designed to run in a separate process. Returns the kept URLs
     in order, then the added starts, and a {loop start: dropped URL count} dict.
     """
@@ -90,7 +90,12 @@ def _drop_crawl_loop_urls(urls, min_spread):
                 found = [level for level, name in enumerate(tail) if name in loop_names]
                 if found:
                     loop_levels[url] = found
-            starts = {url_tails[url][: found[0]] for url, found in loop_levels.items() if len(found) > 1}
+            # only a URL that repeats a loop name shows a loop; a page can hold two of the names by chance
+            starts = {
+                url_tails[url][: found[0]]
+                for url, found in loop_levels.items()
+                if len({url_tails[url][level] for level in found}) < len(found)
+            }
             for url, found in loop_levels.items():
                 tail = url_tails[url]
                 # the shallowest start that has one of the URL's loop names below it
