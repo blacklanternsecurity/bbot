@@ -387,6 +387,40 @@ async def test_web_interactsh(bbot_scanner, bbot_httpserver):
 
 
 @pytest.mark.asyncio
+async def test_web_interactsh_key_size(bbot_scanner):
+    from Crypto.PublicKey import RSA
+    from bbot.core.helpers.interactsh import InteractshError
+
+    scan = bbot_scanner()
+    await scan._prep()
+    client = scan.helpers.interactsh()
+    client.custom_server = "127.0.0.1:1"  # nothing listens: registration fails after the key is generated
+    with pytest.raises(InteractshError):
+        await client.register()
+    assert RSA.import_key(client.public_key).size_in_bits() == 2048
+    await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_web_interactsh_poll_failure_omits_secret(bbot_scanner, caplog):
+    import logging
+    from bbot.core.helpers.interactsh import InteractshError
+
+    scan = bbot_scanner()
+    await scan._prep()
+    client = scan.helpers.interactsh()
+    client.server = "127.0.0.1:1"  # nothing listens: the poll request fails
+    client.correlation_id = "bbotinteractshtest00"
+    client.secret = "bbot-interactsh-test-secret-0123456789"
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(InteractshError) as e:
+        await client.poll()
+    assert client.secret not in str(e.value)
+    assert client.secret not in caplog.text
+    await scan._cleanup()
+
+
+@pytest.mark.asyncio
 async def test_web_request_target(bbot_scanner, bbot_httpserver):
     """Test request() with request_target, ignore_bbot_global_settings, and other advanced kwargs."""
     scan = bbot_scanner("127.0.0.1")

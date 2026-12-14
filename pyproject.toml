@@ -74,7 +74,7 @@ dev = [
     "pytest-httpserver>=1.0.11,<2",
     "pytest>=8.3.1,<10",
     "pytest-asyncio==1.5.0",
-    "uvicorn>=0.32,<0.55",
+    "uvicorn>=0.32,<0.56",
     "fastapi>=0.115.5,<0.166.0",
     "pytest-benchmark>=4,<6",
     "pytest-xdist>=3.6,<4",
@@ -90,7 +90,7 @@ docs = [
     # imported by mkdocs-extra-sass-plugin, which doesn't declare it
     "livereload>=2.6.3,<3",
     "mike>=2.1.3,<3",
-    "pymdown-extensions>=10.20.1,<13",
+    "pymdown-extensions>=10.20.1,<14",
 ]
 
 [build-system]
