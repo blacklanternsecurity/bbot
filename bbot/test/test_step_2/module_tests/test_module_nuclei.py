@@ -4,6 +4,8 @@ from bbot.test.worker import HTTPSERVER_URL, BBOT_TEST_DIR, BBOT_TEST_TOOLS_DIR
 
 import copy
 import json
+import stat
+import yaml
 import fcntl
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -882,3 +884,45 @@ class TestNucleiNetworkPorts(ModuleTestBase):
     def check(self, module_test, events):
         findings = [e for e in events if e.type == "FINDING" and "exposed-redis" in e.data["description"]]
         assert sorted(e.port for e in findings) == list(self.redis_ports), [(e.data, e.port) for e in findings]
+
+
+@pytest.mark.asyncio
+async def test_nuclei_interactsh_token_via_private_config():
+    """nuclei gets its interactsh token from a private config file in the scan's temp dir, never from its command line."""
+    from bbot.scanner import Scanner
+
+    token = "test-interactsh-token"
+    scan = Scanner(
+        "evilcorp.com",
+        modules=["nuclei"],
+        config={"interactsh_server": "oast.evilcorp.com", "interactsh_token": token},
+    )
+    await scan._prep()
+    module = scan.modules["nuclei"]
+
+    runs = []
+
+    async def fake_run_process_live(command, **kwargs):
+        command = [str(c) for c in command]
+        config = None
+        if "-config" in command:
+            config_file = Path(command[command.index("-config") + 1])
+            config = (config_file, stat.S_IMODE(config_file.stat().st_mode), yaml.safe_load(config_file.read_text()))
+        runs.append((command, config))
+        return
+        yield
+
+    module.run_process_live = fake_run_process_live
+    async for _ in module.execute_nuclei(["http://evilcorp.com/"]):
+        pass
+
+    assert runs, "nuclei was never run"
+    command, config = runs[0]
+    assert "-itoken" not in command, f"-itoken on nuclei's command line: {command}"
+    assert not any(token in arg for arg in command), f"token on nuclei's command line: {command}"
+    assert config is not None, "nuclei wasn't given a -config file"
+    config_file, mode, contents = config
+    assert contents.get("interactsh-token") == token
+    assert mode == 0o600, f"nuclei's config file is readable by others: {oct(mode)}"
+    assert config_file.is_relative_to(scan.temp_dir), "nuclei's config file should be cleaned up with the scan"
+    await scan._cleanup()

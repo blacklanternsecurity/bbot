@@ -1,3 +1,4 @@
+import os
 import json
 from functools import partial
 from bbot.modules.base import BaseModule
@@ -63,6 +64,9 @@ class trufflehog(BaseModule):
             for module_name in ("github", "github_codesearch", "github_org", "git_clone"):
                 module_config = self.scan.config.get("modules", {}).get(module_name, {})
                 api_key = module_config.get("api_key", "")
+                # the other module may hold a list of keys; trufflehog takes one
+                if isinstance(api_key, list):
+                    api_key = next((k for k in api_key if k), "")
                 if api_key:
                     self.github_token = api_key
                     break
@@ -173,6 +177,7 @@ class trufflehog(BaseModule):
         if self.config_file:
             command.append("--config=" + str(self.config_file))
         command.append("--concurrency=" + str(self.concurrency))
+        run_kwargs = {}
         if module == "git":
             command.append("git")
             command.append("file://" + path)
@@ -192,9 +197,9 @@ class trufflehog(BaseModule):
             command.append("--repo=" + path)
             command.append("--object-discovery")
             command.append("--delete-cached-data")
-            command.append("--token=" + self.github_token)
+            # in the environment, other local users can't read the token as they can a command line
+            run_kwargs["env"] = {**os.environ, "GITHUB_TOKEN": self.github_token}
 
-        run_kwargs = {}
         if stdin_data is not None:
             run_kwargs["input"] = stdin_data
 
