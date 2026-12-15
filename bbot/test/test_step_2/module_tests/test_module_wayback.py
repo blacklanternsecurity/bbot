@@ -758,6 +758,8 @@ class TestWaybackCrawlLoop(ModuleTestBase):
         # pages that use two of the loops' names without repeating one
         "/catalog/north/stores/east",
         "/catalog/directions/north/east",
+        # a page that repeats one of the loops' names
+        "/catalog/north/north",
         # a language mirror
         "/en/about",
         "/fr/about",
@@ -807,7 +809,14 @@ class TestWaybackCrawlLoopSmallHost(TestWaybackCrawlLoop):
     """When a loop makes up most of a host's archived URLs, pages outside the folder the loop starts from are kept."""
 
     loop_depths = {"/search/x": 10}
-    kept_paths = ["/search/x", "/offices/north", "/offices/north/east", "/about/team", "/contact/sales"]
+    kept_paths = [
+        "/search/x",
+        "/offices/north",
+        "/offices/north/east",
+        "/offices/north/north",
+        "/about/team",
+        "/contact/sales",
+    ]
 
 
 class TestWaybackCrawlLoopOnlyHost(TestWaybackCrawlLoop):
