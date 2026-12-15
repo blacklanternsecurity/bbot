@@ -21,12 +21,33 @@ class gitlab_onprem(GitLabBaseModule):
     # supported for on-prem installations that expose private projects).
     class Config(BaseModuleConfig):
         api_key: str | list[str] = Field(
-            "", description="GitLab access token (for self-hosted instances only)", sensitive=True
+            "", description="GitLab access token. Only sent to the hosts in api_key_hosts", sensitive=True
+        )
+        api_key_hosts: str | list[str] = Field(
+            [],
+            description="The self-hosted GitLab hosts the access token is for (hostnames, IPs or CIDRs). "
+            "It is never sent to any other host",
         )
 
     # Allow accepting events slightly beyond configured max distance so we can
     # discover repos on neighbouring infrastructure.
     scope_distance_modifier = 2
+
+    async def setup(self):
+        api_key_hosts = self.helpers.chain_lists(self.config.get("api_key_hosts", []))
+        self.api_key_hosts = self.helpers.make_target(*api_key_hosts, strict_scope=True)
+        if self.config.get("api_key", "") and not self.api_key_hosts:
+            self.warning(
+                "An access token is set but api_key_hosts is empty, so the token won't be sent to any server. "
+                "List the GitLab hosts it is for in modules.gitlab_onprem.api_key_hosts"
+            )
+        return await super().setup()
+
+    def prepare_api_request(self, url, kwargs):
+        # the token only goes to the hosts it is for; any other GitLab server is queried without it
+        if self.helpers.urlparse(url).hostname in self.api_key_hosts:
+            return super().prepare_api_request(url, kwargs)
+        return url, kwargs
 
     async def handle_event(self, event):
         if event.type == "HTTP_RESPONSE":
