@@ -1077,6 +1077,10 @@ async def test_event_discovery_context_placeholders():
         )
         assert event.discovery_context == f"dummy_module found DNS_NAME at http://evilcorp.com/{placeholder}"
 
+    # a context that isn't a string is stored as given
+    event = dummy_module.make_event("evilcorp.com", "DNS_NAME", parent=scan.root_event, context=123)
+    assert event.discovery_context == 123
+
     await scan._cleanup()
 
 

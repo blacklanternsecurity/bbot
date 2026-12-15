@@ -540,7 +540,11 @@ class BaseEvent:
                 log.trace(f"Not filling in {placeholder} in the discovery context for {self}: {e}")
                 return placeholder
 
-        self._discovery_context = self._discovery_context_regex.sub(replace, context)
+        try:
+            self._discovery_context = self._discovery_context_regex.sub(replace, context)
+        except TypeError:
+            # a context that isn't a string is stored as given
+            self._discovery_context = context
 
     @property
     def discovery_path(self):
