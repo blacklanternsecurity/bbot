@@ -70,6 +70,8 @@ class postman_download(postman):
             return None
         self.helpers.mkdir(folder)
         zip_path = folder / f"{id}.zip"
+        # each save builds a new archive, so nothing left at this path is written into
+        zip_path.unlink(missing_ok=True)
 
         # Main Workspace
         self.add_json_to_zip(zip_path, workspace, f"{safe_name}.postman_workspace.json")

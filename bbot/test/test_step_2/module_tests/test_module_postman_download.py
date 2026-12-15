@@ -1,3 +1,5 @@
+import zipfile
+
 from .base import ModuleTestBase
 from bbot.test.bbot_fixtures import bbot_test_dir
 
@@ -304,3 +306,30 @@ class TestPostman_Download(ModuleTestBase):
                 and e.scope_distance == 1
             ]
         ), "Failed to find blacklanternsecurity postman workspace"
+
+
+class TestPostman_Download_Existing_Path(TestPostman_Download):
+    """
+    Each save builds a new archive. Whatever was at the archive's path before, a link included, is replaced
+    and not written into.
+    """
+
+    output_folder = bbot_test_dir / "test_postman_existing_path"
+    other_file = bbot_test_dir / "test_postman_other_file.txt"
+    config_overrides = {"modules": {"postman_download": {"api_key": "asdf", "output_folder": str(output_folder)}}}
+
+    async def setup_before_prep(self, module_test):
+        await super().setup_before_prep(module_test)
+        self.other_file.write_text("untouched")
+        workspace_folder = self.output_folder / "postman_workspaces" / "blacklanternsecurity-bbot-public"
+        workspace_folder.mkdir(parents=True, exist_ok=True)
+        self.archive = workspace_folder / "3a7e4bdc-7ff7-4dd4-8eaa-61ddce1c3d1b.zip"
+        self.archive.unlink(missing_ok=True)
+        self.archive.symlink_to(self.other_file)
+
+    def check(self, module_test, events):
+        super().check(module_test, events)
+        assert self.other_file.read_text() == "untouched", "The archive was written into another file"
+        assert not self.archive.is_symlink(), "The link at the archive's path was kept"
+        with zipfile.ZipFile(self.archive) as archive:
+            assert "blacklanternsecurity-bbot-public.postman_workspace.json" in archive.namelist()
