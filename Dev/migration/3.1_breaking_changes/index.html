@@ -20,7 +20,7 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="../../assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="../../assets/stylesheets/extra-style.6wj83gg8.min.css" rel="stylesheet"/></head>
+<link href="../../assets/stylesheets/extra-style.oy5j_wa2.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
@@ -682,6 +682,15 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#gitdumper-is-removed">
+<span class="md-ellipsis">
+      
+        gitdumper is removed
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#wayback-checks-hosts-before-emitting-urls">
 <span class="md-ellipsis">
       
@@ -1313,6 +1322,10 @@
 <p>Repositories and groups are now reported at the address BBOT queried the instance on, whatever host the instance names in its response.</p>
 <h3 id="waf_bypass-only-targets-scan-targets-by-default"><code>waf_bypass</code> only targets scan targets by default</h3>
 <p><code>modules.waf_bypass.scan_targets_only</code> now defaults to <code>true</code>, so bypasses are only attempted against hosts named in the scan's targets or seeds. Set it to <code>false</code> for the old behavior.</p>
+<h3 id="gitdumper-is-removed"><code>gitdumper</code> is removed</h3>
+<p><code>gitdumper</code>, the module that downloaded exposed <code>.git</code> directories, is removed in 3.1.1. BBOT 3.1.0 still includes it.</p>
+<p>The <code>git</code> module still detects exposed <code>.git</code> directories and reports them. Their contents are no longer downloaded, so <code>trufflehog</code> no longer scans them.</p>
+<p>If a preset, <code>-m</code> list or <code>-em</code> list names <code>gitdumper</code>, or your config sets <code>modules.gitdumper</code> options, remove them: BBOT now reports an error for each. Scans that picked it up through the <code>code-enum</code> flag or preset, or through <code>kitchen-sink</code>, need no change.</p>
 <h3 id="wayback-checks-hosts-before-emitting-urls"><code>wayback</code> checks hosts before emitting URLs</h3>
 <p>With <code>urls: true</code>, wayback now probes each host once and drops URLs on hosts that don't respond. Expect fewer, but live, URLs from wayback.</p>
 <h3 id="api-requests-identify-as-bbot">API requests identify as BBOT</h3>
