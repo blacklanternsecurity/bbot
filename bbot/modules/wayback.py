@@ -23,21 +23,20 @@ def _parse_cdx_response(text):
 
 
 def _drop_crawl_loop_urls(urls, min_spread):
-    """Drop URLs that run through a crawl loop, a folder whose names recur at deeper and deeper levels below it.
+    """Drop URLs that run deep into a crawl loop, a folder whose names recur at deeper and deeper levels below it.
 
     A folder's depth spread is the average number of levels below it that each name below it appears at. An entry is a
     folder whose spread is above ``min_spread`` while its parent's isn't, and its loop names are the names found at more
-    than ``min_spread`` levels below it. A loop starts at the folder directly above the first loop name of a URL that
-    holds more than ``min_spread`` loop names and repeats one, and URLs that use a loop name below a start are dropped.
-    A start the list doesn't hold is added, so every loop leaves the folder it grew from. Designed to run in a separate
-    process. Returns the kept URLs in order, then the added starts, and a {loop start: dropped URL count} dict.
+    than ``min_spread`` levels below it. A URL is dropped when it holds more than ``min_spread`` loop names, so each URL
+    is judged by its own path and a loop's shallowest URLs are kept. Designed to run in a separate process. Returns the
+    kept URLs in order and an {entry: dropped URL count} dict.
     """
     segments_by_host = defaultdict(dict)
     for url in urls:
         parsed = urlparse(url)
         segments_by_host[parsed.netloc.lower()][url] = tuple(s for s in parsed.path.split("/") if s)
 
-    dropped, added, loops = set(), [], {}
+    dropped, loops = set(), {}
     for host, url_segments in segments_by_host.items():
         # the names directly below each folder; a folder is a tuple of segments, and the host root is ()
         below = defaultdict(set)
@@ -76,42 +75,20 @@ def _drop_crawl_loop_urls(urls, min_spread):
             entry = next((segments[:i] for i in range(len(segments)) if segments[:i] in entries), None)
             if entry is not None:
                 below_entry[entry][url] = segments[len(entry) :]
-        # the URLs dropped under each folder a loop starts from
-        loop_urls = defaultdict(list)
         for entry, url_tails in below_entry.items():
             levels = defaultdict(set)
             for tail in url_tails.values():
                 for level, name in enumerate(tail):
                     levels[name].add(level)
             loop_names = {name for name, name_levels in levels.items() if len(name_levels) > min_spread}
-            # the levels each URL uses a loop name at
-            loop_levels = {}
-            for url, tail in url_tails.items():
-                found = [level for level, name in enumerate(tail) if name in loop_names]
-                if found:
-                    loop_levels[url] = found
-            # a start comes from a URL deep in the loop that repeats a name; a page can repeat one by chance
-            starts = {
-                url_tails[url][: found[0]]
-                for url, found in loop_levels.items()
-                if len(found) > min_spread and len({url_tails[url][level] for level in found}) < len(found)
-            }
-            for url, found in loop_levels.items():
-                tail = url_tails[url]
-                # the shallowest start that has one of the URL's loop names below it
-                start = next((tail[:i] for i in range(found[-1] + 1) if tail[:i] in starts), None)
-                if start is not None:
-                    dropped.add(url)
-                    loop_urls[entry + start].append(url)
-        listed = {segments for url, segments in url_segments.items() if url not in dropped}
-        for folder, folder_urls in loop_urls.items():
-            loops[f"{host}/{'/'.join(folder)}"] = len(folder_urls)
-            if folder not in listed:
-                # the folder stands in for its loop, under each scheme and host spelling the loop was archived with
-                path = "/".join(("", *folder, ""))
-                for scheme, netloc in dict.fromkeys(urlparse(url)[:2] for url in folder_urls):
-                    added.append(urlunparse((scheme, netloc, path, "", "", "")))
-    return [url for url in urls if url not in dropped] + added, loops
+            # a page beside a loop can share a few names with it, so only a URL's own count of them drops it
+            loop_urls = [
+                url for url, tail in url_tails.items() if sum(name in loop_names for name in tail) > min_spread
+            ]
+            if loop_urls:
+                dropped.update(loop_urls)
+                loops[f"{host}/{'/'.join(entry)}"] = len(loop_urls)
+    return [url for url in urls if url not in dropped], loops
 
 
 class wayback(subdomain_enum):
@@ -153,7 +130,7 @@ class wayback(subdomain_enum):
     # if any single path segment repeats more than this many times, it's a path loop / crawler trap
     _max_path_segment_repeats = 3
     # a crawl loop reuses its names at many levels below its entry: more than this many per name on average, and more
-    # than this many for each name whose URLs get dropped
+    # than this many for each loop name. A URL that holds more than this many loop names is dropped
     _crawl_loop_min_spread = 3
 
     # YARA rules for filtering junk URLs out of CDX results.
@@ -621,7 +598,7 @@ rule akamai_bot_manager_url
                 _drop_crawl_loop_urls, urls, self._crawl_loop_min_spread
             )
             for folder, dropped in loops.items():
-                self.verbose(f"Dropped {dropped:,} archived URLs under crawl loop {folder}")
+                self.verbose(f"Dropped {dropped:,} archived URLs deep in a crawl loop under {folder}")
 
         # pre-extract metadata from raw URLs before collapse strips query strings
         raw_url_params, archive_urls, interesting_files = {}, {}, {}

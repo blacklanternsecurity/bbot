@@ -737,18 +737,21 @@ class TestWaybackGarbageUrlLength(ModuleTestBase):
 
 
 class TestWaybackCrawlLoop(ModuleTestBase):
-    """URLs that use names recurring at deeper and deeper levels below a folder are dropped, however deep each branch of
-    the loop goes, and the folder a loop starts from is emitted in their place. Pages that use none of those names are
-    kept, and so are pages outside that folder and trees that reuse names at a fixed level."""
+    """A crawl loop is a folder whose names recur at deeper and deeper levels below it. A URL that holds more than three
+    of a loop's names is dropped, however deep each branch of the loop goes. Every other URL is kept: the loop's
+    shallowest pages, pages beside the loop that share names with it, and trees that reuse names at a fixed level."""
 
     module_name = "wayback"
     modules_overrides = ["wayback"]
     targets = ["blacklanternsecurity.com"]
-    config_overrides = {"modules": {"wayback": {"urls": True}}}
+    # the dedupe of similar URLs is raised out of the way, so the loop filter alone decides what is emitted
+    config_overrides = {"modules": {"wayback": {"urls": True, "garbage_threshold": 100}}}
 
     base_url = "https://blacklanternsecurity.com"
-    # the folder each loop starts from, and how many levels it runs to
+    # the folder each loop grows from, and how many levels it runs to
     loop_depths = {"/catalog/browse/deep": 10, "/catalog/browse/shallow": 6}
+    # the names that recur at every level of each loop
+    loop_names = ["north", "east", "south", "west"]
     kept_paths = [
         "/catalog/browse",
         "/catalog/sale",
@@ -776,37 +779,40 @@ class TestWaybackCrawlLoop(ModuleTestBase):
         "/docs/guide/install",
         "/docs/guide/upgrade",
     ]
+    # a page beside the loops that holds four of their names goes, and takes none of the pages around it along
+    dropped_paths = ["/catalog/north/east/north/west"]
 
     async def setup_after_prep(self, module_test):
-        # the same names recur at every level of each loop
-        names = ["north", "east", "south", "west"]
-        self.loop_urls = [
-            f"{self.base_url}{folder}/" + "/".join(names[(i + r) % 4] for i in range(depth))
+        names = self.loop_names
+        loop_urls = [
+            f"{self.base_url}{folder}/" + "/".join(names[(i + r) % len(names)] for i in range(depth))
             for folder, max_depth in self.loop_depths.items()
             for depth in range(1, max_depth + 1)
-            for r in range(4)
+            for r in range(len(names))
         ]
-        self.kept_urls = [f"{self.base_url}{path}" for path in self.kept_paths]
+        # a loop URL is deep once its path holds more than three of the loop's names
+        deep = [url for url in loop_urls if sum(name in names for name in url.split("/")[3:]) > 3]
+        self.dropped_urls = deep + [f"{self.base_url}{path}" for path in self.dropped_paths]
+        self.kept_urls = [url for url in loop_urls if url not in deep] + [
+            f"{self.base_url}{path}" for path in self.kept_paths
+        ]
         module_test.blasthttp_mock.add_response(
             url="http://web.archive.org/cdx/search/cdx?url=blacklanternsecurity.com&matchType=domain&output=json&fl=original&collapse=original&limit=100000&filter=!statuscode:404&filter=!statuscode:301&filter=!statuscode:302&filter=!mimetype:image/.*&filter=!mimetype:text/css&filter=!mimetype:warc/revisit",
-            json=[["original"]] + [[url] for url in self.loop_urls + self.kept_urls],
+            json=[["original"]] + [[url] for url in self.dropped_urls + self.kept_urls],
         )
         module_test.blasthttp_mock.add_response(url=f"{self.base_url}/", text="alive")
 
     def check(self, module_test, events):
         emitted = {e.url for e in events if e.type == "URL_UNVERIFIED"}
-        leaked = [url for url in self.loop_urls if url in emitted]
-        assert not leaked, f"Expected no URLs under the crawl loop, got: {leaked}"
+        assert self.dropped_urls, "Expected the test data to hold URLs deep in a crawl loop"
+        leaked = [url for url in self.dropped_urls if url in emitted]
+        assert not leaked, f"Expected no URLs deep in a crawl loop, got: {leaked}"
         missing = [url for url in self.kept_urls if url not in emitted]
-        assert not missing, f"Expected every URL outside the crawl loop, missing: {missing}"
-        # the folder a loop starts from is added only when the archive doesn't list it
-        for folder in self.loop_depths:
-            added = f"{self.base_url}{folder}/" in emitted
-            assert added == (folder not in self.kept_paths), f"Wrong handling of the loop's own folder {folder}/"
+        assert not missing, f"Expected every other URL, missing: {missing}"
 
 
 class TestWaybackCrawlLoopSmallHost(TestWaybackCrawlLoop):
-    """When a loop makes up most of a host's archived URLs, pages outside the folder the loop starts from are kept."""
+    """When a loop makes up most of a host's archived URLs, the pages outside it are kept."""
 
     loop_depths = {"/search/x": 10}
     kept_paths = [
@@ -817,15 +823,79 @@ class TestWaybackCrawlLoopSmallHost(TestWaybackCrawlLoop):
         "/about/team",
         "/contact/sales",
     ]
+    dropped_paths = []
+
+
+class TestWaybackCrawlLoopOwnName(TestWaybackCrawlLoop):
+    """A loop whose names include its own folder's name and the names of the sections beside it leaves those sections'
+    pages alone."""
+
+    loop_depths = {"/products": 8}
+    loop_names = ["products", "support", "news", "careers"]
+    kept_paths = [
+        "/products",
+        "/products/widget-a",
+        "/support",
+        "/support/faq",
+        "/news",
+        "/news/2024/q1",
+        "/careers",
+        "/careers/engineer",
+        "/legal/privacy",
+    ]
+    dropped_paths = []
+
+
+class TestWaybackCrawlLoopOwnNameBelowFolder(TestWaybackCrawlLoopOwnName):
+    """The same holds when the loop and the sections beside it sit below a folder of a larger site."""
+
+    loop_depths = {"/en/products": 8}
+    kept_paths = [
+        "/en/products",
+        "/en/products/widget-a",
+        "/en/support",
+        "/en/support/faq",
+        "/en/news",
+        "/en/news/2024/q1",
+        "/en/careers",
+        "/en/careers/engineer",
+        "/fr/produits/widget-a",
+        "/fr/assistance/faq",
+        "/fr/actualites/2024/t1",
+        "/fr/carrieres/ingenieur",
+        "/de/produkte/widget-a",
+        "/de/hilfe/faq",
+        "/de/aktuelles/2024/q1",
+        "/de/karriere/ingenieur",
+        "/legal/privacy",
+        "/legal/terms",
+        "/docs/guide/install",
+        "/docs/guide/upgrade",
+        "/blog/launch",
+        "/blog/hiring",
+    ]
+
+
+class TestWaybackCrawlLoopSiteRoot(TestWaybackCrawlLoopOwnName):
+    """A loop that grows from the site root through the site's own sections leaves the pages inside them alone."""
+
+    loop_depths = {"": 8}
+    kept_paths = [
+        "/products/widget-a",
+        "/support/faq",
+        "/news/2024/q1",
+        "/careers/engineer",
+        "/legal/privacy",
+    ]
 
 
 class TestWaybackCrawlLoopOnlyHost(TestWaybackCrawlLoop):
-    """A host whose archived URLs all run through a crawl loop still gets the folder the loop starts from, here its
-    root."""
+    """A host whose archived URLs all run through a crawl loop keeps the loop's shallowest URLs."""
 
     base_url = "https://search.blacklanternsecurity.com"
     loop_depths = {"": 10}
     kept_paths = []
+    dropped_paths = []
 
 
 class TestWaybackCrawlLoopHostname(TestWaybackCrawlLoopOnlyHost):
