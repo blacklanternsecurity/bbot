@@ -69,7 +69,7 @@ class postman_download(postman):
             self.warning(f"Workspace name {name!r} resulted in path traversal, skipping")
             return None
         self.helpers.mkdir(folder)
-        zip_path = folder / f"{id}.zip"
+        zip_path = folder / f"{self.helpers.tagify(id)}.zip"
         # each save builds a new archive, so nothing left at this path is written into
         zip_path.unlink(missing_ok=True)
 

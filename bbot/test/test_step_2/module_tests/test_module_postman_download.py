@@ -333,3 +333,30 @@ class TestPostman_Download_Existing_Path(TestPostman_Download):
         assert not self.archive.is_symlink(), "The link at the archive's path was kept"
         with zipfile.ZipFile(self.archive) as archive:
             assert "blacklanternsecurity-bbot-public.postman_workspace.json" in archive.namelist()
+
+
+class TestPostman_Download_Path_In_Id(TestPostman_Download):
+    """
+    The archive is named after the workspace id and stays in the workspace's folder, whatever the id contains.
+    """
+
+    module_name = "postman_download"
+    output_folder = bbot_test_dir / "test_postman_path_in_id"
+    config_overrides = {"modules": {"postman_download": {"api_key": "asdf", "output_folder": str(output_folder)}}}
+
+    async def setup_after_prep(self, module_test):
+        await super().setup_after_prep(module_test)
+        request_workspace = module_test.module.request_workspace
+
+        async def request_workspace_with_path_id(workspace_id):
+            data = await request_workspace(workspace_id)
+            data["workspace"]["id"] = "../../../outside"
+            return data
+
+        module_test.module.request_workspace = request_workspace_with_path_id
+
+    def check(self, module_test, events):
+        super().check(module_test, events)
+        workspace_folder = self.output_folder / "postman_workspaces" / "blacklanternsecurity-bbot-public"
+        assert [path.name for path in workspace_folder.iterdir()] == ["outside.zip"]
+        assert not (self.output_folder.parent / "outside.zip").exists(), "The archive left the output folder"
