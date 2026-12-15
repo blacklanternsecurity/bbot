@@ -283,3 +283,19 @@ class TestGitlab_OnPrem_Advertised_Urls(ModuleTestBase):
         # the group is looked up on the instance itself
         paths = {request.path for request, _ in module_test.httpserver.log}
         assert {"/api/v4/groups/bbotgroup/projects", "/api/v4/users/bbotgroup/projects"} <= paths
+
+
+class TestGitlab_OnPrem_Token_Not_Shared(ModuleTestBase):
+    """
+    The access token belongs to gitlab_onprem. The modules that share a GitHub token don't pick it up.
+    """
+
+    targets = [HTTPSERVER_URL]
+    modules_overrides = ["gitlab_onprem", "github_org"]
+    config_overrides = {"modules": {"gitlab_onprem": {"api_key": "asdf"}}}
+
+    async def setup_before_prep(self, module_test):
+        module_test.blasthttp_mock.add_response(url="https://api.github.com/zen")
+
+    def check(self, module_test, events):
+        assert module_test.scan.modules["github_org"].api_key is None, "github_org took the GitLab token"
