@@ -40,3 +40,7 @@ class TestGit(ModuleTestBase):
         assert not any(
             e.type == "FINDING" and f"{HTTPSERVER_URL}/test2/.git/config" in e.data["description"] for e in events
         )
+        assert any(
+            e.type == "CODE_REPOSITORY" and "git-directory" in e.tags and e.data["url"] == f"{HTTPSERVER_URL}/.git/"
+            for e in events
+        )
