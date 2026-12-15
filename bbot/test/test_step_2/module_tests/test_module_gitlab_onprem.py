@@ -257,7 +257,11 @@ class TestGitlab_OnPrem_Advertised_Urls(ModuleTestBase):
         }
         module_test.httpserver.expect_request("/").respond_with_data(headers={"X-Gitlab-Meta": "asdf"})
         module_test.httpserver.expect_request("/api/v4/projects").respond_with_json(
-            [{"id": 33, "web_url": "https://gitlab.evilcorp.com/bbotgroup/bbot", "namespace": namespace}]
+            [
+                {"id": 33, "web_url": "https://gitlab.evilcorp.com/bbotgroup/bbot", "namespace": namespace},
+                # no scheme and no leading slash, so the whole value is a path
+                {"id": 34, "web_url": ".evilcorp.net/bbotgroup/bbot2"},
+            ]
         )
         module_test.httpserver.expect_request("/api/v4/groups").respond_with_json([])
         module_test.httpserver.expect_request("/api/v4/groups/bbotgroup/projects").respond_with_json([])
@@ -266,6 +270,13 @@ class TestGitlab_OnPrem_Advertised_Urls(ModuleTestBase):
     def check(self, module_test, events):
         assert 1 == len(
             [e for e in events if e.type == "CODE_REPOSITORY" and e.data["url"] == f"{HTTPSERVER_URL}/bbotgroup/bbot"]
+        )
+        assert 1 == len(
+            [
+                e
+                for e in events
+                if e.type == "CODE_REPOSITORY" and e.data["url"] == f"{HTTPSERVER_URL}/.evilcorp.net/bbotgroup/bbot2"
+            ]
         )
         assert 1 == len([e for e in events if e.type == "SOCIAL" and e.data["url"] == f"{HTTPSERVER_URL}/bbotgroup"])
         assert not [e for e in events if "gitlab.evilcorp.com" in str(e.data)], "An advertised host was used"

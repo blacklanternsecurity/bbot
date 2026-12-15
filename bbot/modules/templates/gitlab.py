@@ -105,4 +105,4 @@ class GitLabBaseModule(BaseModule):
         never on a host named in its response.
         """
         instance = self.helpers.urlparse(self.get_base_url(event))
-        return f"{instance.scheme}://{instance.netloc}{path}"
+        return f"{instance.scheme}://{instance.netloc}/{path.lstrip('/')}"
