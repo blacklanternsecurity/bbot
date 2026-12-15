@@ -23,7 +23,7 @@ class trufflehog(BaseModule):
         )
         verify: bool = Field(
             True,
-            description="Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog sends nothing and every credential is reported as possible",
+            description="Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog checks no credential and every credential is reported as possible",
         )
         concurrency: int = Field(8, description="Number of concurrent workers")
         collapse_duplicates: bool = Field(
