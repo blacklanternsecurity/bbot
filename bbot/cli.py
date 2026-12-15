@@ -103,8 +103,9 @@ async def _main():
         try:
             preset.parse_args()
         except BBOTArgumentError as e:
-            log_to_stderr(str(e), level="WARNING")
+            log_to_stderr(str(e), level="ERROR")
             log.trace(traceback.format_exc())
+            sys.exit(2)
             return
         # ensure arguments (-c config options etc.) are valid
         options = preset.args.parsed
@@ -327,7 +328,7 @@ async def _main():
         scan_name = str(scan.name)
 
         if not options.dry_run:
-            log.trace(f"Command: {' '.join(sys.argv)}")
+            log.trace(scan.helpers.redact(f"Command: {' '.join(sys.argv)}"))
 
             if stdin_is_tty():
                 # warn if any targets belong directly to a cloud provider
