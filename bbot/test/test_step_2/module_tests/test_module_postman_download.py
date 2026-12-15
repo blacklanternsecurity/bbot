@@ -360,3 +360,29 @@ class TestPostman_Download_Path_In_Id(TestPostman_Download):
         workspace_folder = self.output_folder / "postman_workspaces" / "blacklanternsecurity-bbot-public"
         assert [path.name for path in workspace_folder.iterdir()] == ["outside.zip"]
         assert not (self.output_folder.parent / "outside.zip").exists(), "The archive left the output folder"
+
+
+class TestPostman_Download_Existing_Archive(TestPostman_Download):
+    """
+    Saving a workspace into a folder that already holds its archive builds the archive again from scratch.
+    """
+
+    output_folder = bbot_test_dir / "test_postman_existing_archive"
+    config_overrides = {"modules": {"postman_download": {"api_key": "asdf", "output_folder": str(output_folder)}}}
+
+    async def setup_before_prep(self, module_test):
+        await super().setup_before_prep(module_test)
+        workspace_folder = self.output_folder / "postman_workspaces" / "blacklanternsecurity-bbot-public"
+        workspace_folder.mkdir(parents=True, exist_ok=True)
+        self.archive = workspace_folder / "3a7e4bdc-7ff7-4dd4-8eaa-61ddce1c3d1b.zip"
+        self.archive.unlink(missing_ok=True)
+        with zipfile.ZipFile(self.archive, "w") as archive:
+            archive.writestr("left_from_an_earlier_save.json", "{}")
+
+    def check(self, module_test, events):
+        super().check(module_test, events)
+        with zipfile.ZipFile(self.archive) as archive:
+            names = archive.namelist()
+        assert "blacklanternsecurity-bbot-public.postman_workspace.json" in names
+        assert "left_from_an_earlier_save.json" not in names, "The earlier archive was added to"
+        assert len(names) == len(set(names)), "The archive holds an entry more than once"
