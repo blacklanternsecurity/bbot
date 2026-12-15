@@ -1065,6 +1065,7 @@ async def test_event_discovery_context_placeholders():
         "{event.__init__.__globals__}",
         "{event.host.__class__}",
         "{event.data.__class__}",
+        "{event.type[0]}",
         "{event.type:>50}",
         "{event.type!r}",
     ):
