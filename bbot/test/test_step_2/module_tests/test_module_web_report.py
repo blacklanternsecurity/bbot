@@ -32,6 +32,27 @@ class TestWebReport(ModuleTestBase):
         assert "<li>dotnetnuke</li>" in report_content
 
 
+class TestWebReport_Markdown_In_Scan_Text(ModuleTestBase):
+    """
+    Text from the scan appears in the report as written. Markdown syntax in it doesn't become links or images.
+    """
+
+    targets = [HTTPSERVER_URL]
+    modules_overrides = ["http", "excavate", "web_report"]
+    markdown_text = "[View-evidence](javascript:alert(1))![](http://img.evilcorp.com/open.png)"
+
+    async def setup_before_prep(self, module_test):
+        # excavate reports a WSDL URL and puts the whole match in the finding's description
+        body = f"<html><body>http://wsdl.evilcorp.com/{self.markdown_text}.wsdl</body></html>"
+        module_test.set_expect_requests(respond_args={"response_data": body})
+
+    def check(self, module_test, events):
+        report_content = (module_test.scan.home / "web_report.html").read_text()
+        assert "contains a web service WSDL URL" in report_content, "The finding didn't reach the report"
+        assert self.markdown_text in report_content, "The text was changed on its way into the report"
+        assert "<a " not in report_content and "<img" not in report_content, "Markdown in scan text was rendered"
+
+
 web_body = """
 <html>
 <body>

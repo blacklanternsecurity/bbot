@@ -1,6 +1,7 @@
 from bbot.modules.output.base import BaseOutputModule
 import markdown
 import html
+import re
 from bbot.core.config.models import BaseModuleConfig, Field
 
 
@@ -20,6 +21,15 @@ class web_report(BaseOutputModule):
         )
 
     deps_pip = ["markdown~=3.4.3"]
+
+    # the characters markdown lets a backslash escape
+    _markdown_special_regex = re.compile(r"([\\`*_{}\[\]()#+\-.!])")
+
+    def escape(self, text):
+        """
+        Escape text from the scan for both HTML and markdown, so the report shows it exactly as written.
+        """
+        return self._markdown_special_regex.sub(r"\\\1", html.escape(text))
 
     async def setup(self):
         html_css_file = self.config.get("css_theme_file", "")
@@ -51,7 +61,7 @@ class web_report(BaseOutputModule):
             current_parent = event.parent
             while not current_parent.type == "SCAN":
                 parent_chain.append(
-                    f" ({current_parent.module})---> [{current_parent.type}]:{html.escape(current_parent.pretty_string)}"
+                    f" ({current_parent.module})---> [{current_parent.type}]:{self.escape(current_parent.pretty_string)}"
                 )
                 current_parent = current_parent.parent
 
@@ -59,9 +69,9 @@ class web_report(BaseOutputModule):
             parent_chain_text = (
                 "".join(parent_chain)
                 + f" ({event.module})---> "
-                + f"[{event.type}]:{html.escape(event.pretty_string)}"
+                + f"[{event.type}]:{self.escape(event.pretty_string)}"
             )
-            self.web_assets[host]["URL"].append(f"**{html.escape(event.pretty_string)}**: {parent_chain_text}")
+            self.web_assets[host]["URL"].append(f"**{self.escape(event.pretty_string)}**: {parent_chain_text}")
 
         else:
             current_parent = event.parent
@@ -78,13 +88,13 @@ class web_report(BaseOutputModule):
                 if host not in self.web_assets.keys():
                     self.web_assets[host] = {"URL": []}
                 if event.type not in self.web_assets[host].keys():
-                    self.web_assets[host][event.type] = [html.escape(event.pretty_string)]
+                    self.web_assets[host][event.type] = [self.escape(event.pretty_string)]
                 else:
-                    self.web_assets[host][event.type].append(html.escape(event.pretty_string))
+                    self.web_assets[host][event.type].append(self.escape(event.pretty_string))
 
     async def report(self):
         for host in self.web_assets.keys():
-            self.markdown += f"# {host}\n\n"
+            self.markdown += f"# {self.escape(host)}\n\n"
 
             for event_type in self.web_assets[host].keys():
                 self.markdown += f"### {event_type}\n"
