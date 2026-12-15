@@ -8,7 +8,8 @@ from bbot.core.config.models import BaseModuleConfig, Field, VersionStr
 class trufflehog(BaseModule):
     watched_events = ["CODE_REPOSITORY", "FILESYSTEM", "HTTP_RESPONSE", "RAW_TEXT"]
     produced_events = ["FINDING"]
-    flags = ["safe", "passive", "code-enum"]
+    # invasive because verification can log in with a found credential
+    flags = ["invasive", "passive", "code-enum"]
     meta = {
         "description": "TruffleHog is a tool for finding credentials",
         "created_date": "2024-03-12",
@@ -18,7 +19,13 @@ class trufflehog(BaseModule):
     class Config(BaseModuleConfig):
         version: VersionStr = Field("3.100.1", description="trufflehog version")
         config: str = Field("", description="File path or URL to YAML trufflehog config")
-        only_verified: bool = Field(True, description="Only report credentials that have been verified")
+        only_verified: bool = Field(
+            True, description="Only report credentials that have been verified. Ignored when verify is off"
+        )
+        verify: bool = Field(
+            True,
+            description="Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog checks no credential and every credential is reported as possible",
+        )
         concurrency: int = Field(8, description="Number of concurrent workers")
         collapse_duplicates: bool = Field(
             True,
@@ -52,6 +59,11 @@ class trufflehog(BaseModule):
 
     async def setup(self):
         self.verified = self.config.get("only_verified", True)
+        self.verify = self.config.get("verify", True)
+        if self.verified and not self.verify:
+            # with nothing verified, only_verified would hide every result
+            self.warning("only_verified is ignored because verify is off: every credential is reported as possible")
+            self.verified = False
         self.concurrency = self.config.get("concurrency", 8)
         self.collapse_duplicates = self.config.get("collapse_duplicates", True)
 
@@ -174,6 +186,8 @@ class trufflehog(BaseModule):
         ]
         if self.verified:
             command.append("--only-verified")
+        if not self.verify:
+            command.append("--no-verification")
         if self.config_file:
             command.append("--config=" + str(self.config_file))
         command.append("--concurrency=" + str(self.concurrency))
