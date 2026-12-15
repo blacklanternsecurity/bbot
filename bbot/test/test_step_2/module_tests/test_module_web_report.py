@@ -39,7 +39,7 @@ class TestWebReport_Markdown_In_Scan_Text(ModuleTestBase):
 
     targets = [HTTPSERVER_URL]
     modules_overrides = ["http", "excavate", "web_report"]
-    markdown_text = "[View-evidence](javascript:alert(1))![](http://img.evilcorp.com/open.png)"
+    markdown_text = "[View-evidence](javascript:alert(1))![](http://img.evilcorp.com/open.png)*d*_e_`f`"
 
     async def setup_before_prep(self, module_test):
         # excavate reports a WSDL URL and puts the whole match in the finding's description
@@ -50,7 +50,28 @@ class TestWebReport_Markdown_In_Scan_Text(ModuleTestBase):
         report_content = (module_test.scan.home / "web_report.html").read_text()
         assert "contains a web service WSDL URL" in report_content, "The finding didn't reach the report"
         assert self.markdown_text in report_content, "The text was changed on its way into the report"
-        assert "<a " not in report_content and "<img" not in report_content, "Markdown in scan text was rendered"
+        for tag in ("<a ", "<img", "<em", "<code"):
+            assert tag not in report_content, f"Markdown in scan text was rendered as {tag}"
+
+
+class TestWebReport_Markdown_In_URL(ModuleTestBase):
+    """
+    A URL is shown in the report as written. Characters in its path that markdown reads as emphasis are left alone.
+    """
+
+    url_path = "/a_b_c/*d*_e_"
+    targets = [f"{HTTPSERVER_URL}{url_path}"]
+    modules_overrides = ["http", "web_report"]
+
+    async def setup_before_prep(self, module_test):
+        module_test.set_expect_requests(
+            expect_args={"uri": self.url_path}, respond_args={"response_data": "<html></html>"}
+        )
+
+    def check(self, module_test, events):
+        report_content = (module_test.scan.home / "web_report.html").read_text()
+        assert f"<strong>{HTTPSERVER_URL}{self.url_path}</strong>" in report_content
+        assert "<em" not in report_content, "Part of the URL was rendered as emphasis"
 
 
 web_body = """
