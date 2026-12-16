@@ -264,6 +264,7 @@ async def _main():
                         f"older version of BBOT. You have the option of regenerating from current defaults "
                         f"with: bbot {spec['reset_flag']}"
                     )
+            sys.exit(2)
             return
         baked_preset = preset.bake()
 
@@ -288,6 +289,7 @@ async def _main():
             scan = Scanner(preset=baked_preset)
         except (PresetAbortError, ValidationError) as e:
             log.warning(str(e))
+            sys.exit(2)
             return
 
         # --install-all-deps
@@ -438,6 +440,11 @@ async def _main():
             await scan.async_start_without_generator()
 
         return True
+
+    except (PresetAbortError, ValidationError) as e:
+        log.error(str(e))
+        log.trace(traceback.format_exc())
+        sys.exit(2)
 
     except BBOTError as e:
         log.error(str(e))
