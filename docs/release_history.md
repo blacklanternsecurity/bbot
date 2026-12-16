@@ -1,3 +1,75 @@
+### 3.1.1 - Dec 16, 2026
+- [https://github.com/blacklanternsecurity/bbot/pull/3734](https://github.com/blacklanternsecurity/bbot/pull/3734)
+
+!!! warning "Check your setup before upgrading"
+
+    3.1.1 includes changes that can affect existing presets, configs, and command lines. Each one is also described in the [3.0 to 3.1 migration guide](./migration/3.1_breaking_changes.md).
+
+    - **`gitdumper` is removed** ([#3726](https://github.com/blacklanternsecurity/bbot/pull/3726)). A preset, `-m` list or `-em` list that names it, or a config that sets `modules.gitdumper` options, now gets an error. Scans that picked it up through the `code-enum` flag or preset need no change.
+    - **`gitlab_onprem` needs `api_key_hosts`** ([#3723](https://github.com/blacklanternsecurity/bbot/pull/3723)). With a token set and no hosts named, the module warns and sends no token.
+    - **`trufflehog` is flagged `invasive` instead of `safe`** ([#3704](https://github.com/blacklanternsecurity/bbot/pull/3704)). Scans that require `safe` or exclude `invasive` no longer run it.
+    - **A CLI list option given more than once is an error** ([#3690](https://github.com/blacklanternsecurity/bbot/pull/3690)). `-c a=1 -c b=2` used to keep only the last one. Put all of the values after a single flag.
+    - **Active modules skip hosts that resolve to loopback** ([#3648](https://github.com/blacklanternsecurity/bbot/pull/3648)). Loopback addresses named in the target are still scanned, and `--allow-loopback` turns the filter off.
+
+#### Security
+
+- **`gitdumper` removed** ([#3726](https://github.com/blacklanternsecurity/bbot/pull/3726)). Because of ongoing security issues, the module is removed. It may be reintroduced in the future, when time for a full redesign is available. The `git` module still detects exposed `.git` directories and reports them.
+- **`gitlab_onprem` sends its access token only to hosts you name** ([#3723](https://github.com/blacklanternsecurity/bbot/pull/3723)), through the new `modules.gitlab_onprem.api_key_hosts` option. Repositories and groups are reported on the instance that was queried. A GitHub token is now shared only between the GitHub modules.
+- **API tokens stay off tool command lines and out of scan logs** ([#3693](https://github.com/blacklanternsecurity/bbot/pull/3693)). The values of sensitive options are masked wherever BBOT logs a command line, including its own, and in `output.nmap.xml`.
+- **Active modules stay off hosts that resolve to loopback** ([#3648](https://github.com/blacklanternsecurity/bbot/pull/3648)), so a DNS record pointing at `127.0.0.1` no longer aims them at the machine BBOT runs on. `dnsresolve` tags these hosts `loopback` and reports each in-scope one as an `INFO` finding. New `allow_loopback` option and `--allow-loopback` flag.
+- **The dependency installer's data folder is owner-only** ([#3724](https://github.com/blacklanternsecurity/bbot/pull/3724)). It is set to mode `0700` when the installer starts, including a folder left by an earlier version.
+- **`git_clone` keeps clones inside the output directory** ([#3719](https://github.com/blacklanternsecurity/bbot/pull/3719)).
+- **`postman_download` builds a new archive on each save** ([#3725](https://github.com/blacklanternsecurity/bbot/pull/3725)) instead of writing into whatever was already at that path.
+- **`asset_inventory` escapes formula cells in `asset-inventory.csv`** ([#3720](https://github.com/blacklanternsecurity/bbot/pull/3720)), so a spreadsheet shows text from the scan as text.
+- **`web_report` escapes Markdown in text from the scan** ([#3727](https://github.com/blacklanternsecurity/bbot/pull/3727)), so the report shows it as written instead of rendering it as formatting, links or headings.
+- **Discovery context placeholders can read only a fixed set of event fields** ([#3722](https://github.com/blacklanternsecurity/bbot/pull/3722)).
+- **interactsh:** the client key is now 2048-bit, and the session secret is kept out of logs ([#3706](https://github.com/blacklanternsecurity/bbot/pull/3706)).
+- **Security policy added** ([#3688](https://github.com/blacklanternsecurity/bbot/pull/3688)). `SECURITY.md` describes BBOT's threat model and what is treated as a vulnerability.
+- **Dependency updates that resolve GitHub security alerts**, all in the lock file: certifi 2026.1.4 to 2026.10.18 ([#3639](https://github.com/blacklanternsecurity/bbot/pull/3639), [#3728](https://github.com/blacklanternsecurity/bbot/pull/3728)), dnspython 2.9.1 to 2.9.2 ([#3653](https://github.com/blacklanternsecurity/bbot/pull/3653)), filelock 4.2.4 to 4.3.3 ([#3711](https://github.com/blacklanternsecurity/bbot/pull/3711)), opentelemetry-api 1.45.0 to 1.45.2 ([#3654](https://github.com/blacklanternsecurity/bbot/pull/3654)), soupsieve 3.0.3 to 4.1.3 ([#3674](https://github.com/blacklanternsecurity/bbot/pull/3674)), tornado 6.5.10 to 6.6.1 ([#3652](https://github.com/blacklanternsecurity/bbot/pull/3652)) and virtualenv 21.14.11 to 21.14.13 ([#3640](https://github.com/blacklanternsecurity/bbot/pull/3640)).
+
+#### Features
+
+- **trufflehog:** new `verify` option ([#3704](https://github.com/blacklanternsecurity/bbot/pull/3704)). Turned off, trufflehog checks no credential against the service it belongs to and reports each one as a possible secret. New `collapse_duplicates` option, on by default, reports a secret found in HTTP responses once per host instead of once per page ([#3589](https://github.com/blacklanternsecurity/bbot/pull/3589)).
+- **Catch-all hosts:** new `cdn_port_filter.max_ports` option, default 100 ([#3663](https://github.com/blacklanternsecurity/bbot/pull/3663)). When a passive port source lists more open ports than that for one host, `shodan_idb`, `shodan_enterprise` and `censys_ip` keep only the allowed ports and any that were explicitly targeted.
+- **wayback** drops archived URLs that run through a crawl loop ([#3702](https://github.com/blacklanternsecurity/bbot/pull/3702)).
+- **URLs with an unfilled `{placeholder}` path segment** are tagged `spider-max` and are never requested ([#3701](https://github.com/blacklanternsecurity/bbot/pull/3701)).
+- **otilabs** accepts an OTI Labs key ([#3731](https://github.com/blacklanternsecurity/bbot/pull/3731)). A key that starts with `oti_` is used against `oti-labs.com` directly, and any other key goes through RapidAPI as before.
+- **`parameter_blacklist`** gains two ServiceNow cache busters ([#3657](https://github.com/blacklanternsecurity/bbot/pull/3657)).
+
+#### Fixes
+
+- lightfuzz: echo loops are cut short by lowering `max_baseline_generations` from 10 to 2 ([#3661](https://github.com/blacklanternsecurity/bbot/pull/3661)), and baseline responses for a page's own parameters no longer become new URLs ([#3651](https://github.com/blacklanternsecurity/bbot/pull/3651)).
+- excavate no longer reports parameters on template placeholders or escaped links ([#3656](https://github.com/blacklanternsecurity/bbot/pull/3656)).
+- js_unpacker's regexes no longer hang on large scripts ([#3647](https://github.com/blacklanternsecurity/bbot/pull/3647)).
+- Response titles are extracted in linear time ([#3681](https://github.com/blacklanternsecurity/bbot/pull/3681)).
+- Repeated `Content-Length` headers no longer raise an error that dropped the rest of an `http` batch ([#3683](https://github.com/blacklanternsecurity/bbot/pull/3683)).
+- retirejs reports a script that no page loaded at the script's own URL, instead of dropping the finding ([#3698](https://github.com/blacklanternsecurity/bbot/pull/3698)).
+- nuclei's template download uses `GITHUB_TOKEN` when it is set, which avoids GitHub's unauthenticated rate limit ([#3655](https://github.com/blacklanternsecurity/bbot/pull/3655)).
+- ip2location uses the HTTPS API endpoint ([#3703](https://github.com/blacklanternsecurity/bbot/pull/3703)).
+- censys_ip no longer crashes on a service with no transport protocol ([#3663](https://github.com/blacklanternsecurity/bbot/pull/3663)).
+- git_clone no longer asks for a redundant `git` system package ([#3615](https://github.com/blacklanternsecurity/bbot/pull/3615)).
+- The unused `docker` shared dependency is removed ([#3695](https://github.com/blacklanternsecurity/bbot/pull/3695)). A custom module that lists it in `deps_common` no longer loads.
+- Argument errors exit with status 2 and are printed under `--silent` ([#3690](https://github.com/blacklanternsecurity/bbot/pull/3690)).
+- A preset that fails validation, or a preset condition that aborts the scan, exits with status 2 instead of 0 ([#3732](https://github.com/blacklanternsecurity/bbot/pull/3732)).
+- `bbot-docker.sh` requests the `linux/amd64` image on any architecture ([#3638](https://github.com/blacklanternsecurity/bbot/pull/3638)).
+
+#### Dependencies and tools
+
+- trufflehog 3.99.8 to 3.100.1 ([#3641](https://github.com/blacklanternsecurity/bbot/pull/3641), [#3670](https://github.com/blacklanternsecurity/bbot/pull/3670), [#3680](https://github.com/blacklanternsecurity/bbot/pull/3680)); trajan 1.0.0 to 1.0.2 ([#3669](https://github.com/blacklanternsecurity/bbot/pull/3669)).
+- The Docker images are built on `python:3.15-slim` instead of `python:3.11-slim` ([#3632](https://github.com/blacklanternsecurity/bbot/pull/3632)).
+- Wider ranges: `websockets` up to 17.x, `cachetools` up to 8.x.
+- Other lock file updates: websockets 17.4, cachetools 8.0.5, requests 2.34.2, pycryptodome 4.7.0, pydantic 2.14.4, xmltodict 1.0.6, cloudcheck 11.2.1, asndb 1.1.1, pyyaml 6.0.4, regex 2026.12.2, zstandard 0.26.0. The updates tied to security alerts are listed under Security.
+- The lock now targets Python 3.11.5 and newer, so it holds a single soupsieve version ([#3674](https://github.com/blacklanternsecurity/bbot/pull/3674)). `requires-python` is unchanged.
+
+#### Maintenance
+
+- Version set to 3.1.1 ([#3733](https://github.com/blacklanternsecurity/bbot/pull/3733)).
+- Releases publish from a reviewed merge to `stable`, and tests run through shared org workflows ([#3582](https://github.com/blacklanternsecurity/bbot/pull/3582), [#3662](https://github.com/blacklanternsecurity/bbot/pull/3662)).
+- Docs and tool-version automation run through an org App instead of a personal token ([#3694](https://github.com/blacklanternsecurity/bbot/pull/3694)). The version updater takes the newest release that has assets ([#3700](https://github.com/blacklanternsecurity/bbot/pull/3700)).
+- Each test run gets its own directories ([#3643](https://github.com/blacklanternsecurity/bbot/pull/3643)), and the HTTP server fixture keeps assertion and handler errors until teardown ([#3614](https://github.com/blacklanternsecurity/bbot/pull/3614)).
+- CODEOWNERS updates ([#3664](https://github.com/blacklanternsecurity/bbot/pull/3664), [#3682](https://github.com/blacklanternsecurity/bbot/pull/3682)) and a CLA workflow update ([#3642](https://github.com/blacklanternsecurity/bbot/pull/3642)).
+- Dependabot bumps across the uv, pre-commit, Docker and GitHub Actions groups, and automated docs regeneration.
+
 ### 3.1.0 - Nov 10, 2026
 - [https://github.com/blacklanternsecurity/bbot/pull/3584](https://github.com/blacklanternsecurity/bbot/pull/3584)
 
