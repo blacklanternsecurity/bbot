@@ -37,3 +37,27 @@ class TestOtilabs(ModuleTestBase):
         assert not any(e.data == "www.notblacklanternsecurity.com" for e in events), (
             "Emitted a host outside the queried domain"
         )
+
+
+class TestOtilabs_OtiKey(TestOtilabs):
+    # An OTI Labs key (oti_...) calls the API directly instead of through RapidAPI
+    module_name = "otilabs"
+    config_overrides = {"modules": {"otilabs": {"api_key": "oti_asdf"}}}
+
+    async def setup_before_prep(self, module_test):
+        module_test.blasthttp_mock.add_response(
+            url="https://oti-labs.com/domain/blacklanternsecurity.com/subdomains?wait=1",
+            match_headers={"x-oti-key": "oti_asdf"},
+            json={
+                "count": 3,
+                "live_count": 1,
+                "returned": 3,
+                "subdomains": [
+                    "asdf.blacklanternsecurity.com",
+                    "zzzz.blacklanternsecurity.com",
+                    "www.notblacklanternsecurity.com",
+                ],
+                "live": [{"host": "asdf.blacklanternsecurity.com", "ip": "192.0.2.10"}],
+                "sources_used": ["certspotter: 2 found", "dns-brute: 1 found"],
+            },
+        )
