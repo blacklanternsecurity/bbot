@@ -9,6 +9,8 @@ import tarfile
 import datetime
 import ipaddress
 import traceback
+from string import Formatter
+from _string import formatter_field_name_split
 
 from pathlib import Path
 from typing import Optional
@@ -61,6 +63,38 @@ log = logging.getLogger("bbot.core.event")
 # property setter for the assign-once-then-frozen contract.
 _EMPTY_FROZENSET: "frozenset[str]" = frozenset()
 _EMPTY_DICT = MappingProxyType({})
+
+
+class DiscoveryContextFormatter(Formatter):
+    """
+    Fills in the placeholders of a discovery context, like "{module} found {event.type}: {event.data[url]}".
+
+    A context can carry target data, so a placeholder only reads what an event offers it: the attributes in
+    the event's `_discovery_context_fields`, and the keys of a dict reached through them. It can't format or
+    convert what it reads.
+    """
+
+    def get_field(self, field_name, args, kwargs):
+        first, rest = formatter_field_name_split(field_name)
+        obj = self.get_value(first, args, kwargs)
+        for is_attr, name in rest:
+            if is_attr and isinstance(obj, BaseEvent) and name in obj._discovery_context_fields:
+                obj = getattr(obj, name)
+            elif not is_attr and isinstance(obj, dict):
+                obj = obj[name]
+            else:
+                raise ValueError(f"A discovery context can't read {name!r} from a {type(obj).__name__}")
+        return obj, first
+
+    def convert_field(self, value, conversion):
+        if conversion is not None:
+            raise ValueError("A discovery context can't convert a value")
+        return super().convert_field(value, conversion)
+
+    def format_field(self, value, format_spec):
+        if format_spec:
+            raise ValueError("A discovery context can't format a value")
+        return super().format_field(value, format_spec)
 
 
 class BaseEvent:
@@ -140,6 +174,9 @@ class BaseEvent:
     _suppress_chain_dupes = False
     # Shared compiled regex for discovery context formatting (class-level to avoid per-instance overhead)
     _discovery_context_regex = re.compile(r"\{(?:event|module)[^}]*\}")
+    _discovery_context_formatter = DiscoveryContextFormatter()
+    # The attributes a discovery context may read, as in "{event.host}". An event class adds its own.
+    _discovery_context_fields = frozenset({"type", "host", "data", "pretty_string", "parent"})
     # Stats class for the status line — override in subclasses for custom formatting
     _stats_class = None
     # Whether this event is subject to `url_extension_special` distribution filtering.
@@ -496,13 +533,17 @@ class BaseEvent:
     @discovery_context.setter
     def discovery_context(self, context):
         def replace(match):
-            s = match.group()
-            return s.format(module=self.module, event=self)
+            placeholder = match.group()
+            try:
+                return self._discovery_context_formatter.format(placeholder, module=self.module, event=self)
+            except Exception as e:
+                log.trace(f"Not filling in {placeholder} in the discovery context for {self}: {e}")
+                return placeholder
 
         try:
             self._discovery_context = self._discovery_context_regex.sub(replace, context)
-        except Exception as e:
-            log.trace(f"Error formatting discovery context for {self}: {e} (context: '{context}')")
+        except TypeError:
+            # a context that isn't a string is stored as given
             self._discovery_context = context
 
     @property
@@ -1145,6 +1186,9 @@ class BaseEvent:
 
 
 class SCAN(BaseEvent):
+    # the scan's data holds its whole preset, which no discovery context needs
+    _discovery_context_fields = BaseEvent._discovery_context_fields - {"data"}
+
     def _data_human(self):
         return f"{self.data['name']} ({self.data['id']})"
 
@@ -1419,6 +1463,7 @@ class URL_UNVERIFIED(DictHostEvent):
     _status_code_regex = re.compile(r"^status-(\d{1,3})$")
     # a whole path segment that is an unfilled template variable, like schema.org's /search/{search_term_string}
     _url_template_segment_regex = re.compile(r"/(?:\{|%7B)[A-Za-z_][\w.-]*(?:\}|%7D)(?=/|$)", re.I)
+    _discovery_context_fields = DictHostEvent._discovery_context_fields | {"http_status"}
 
     __slots__ = [
         "web_spider_distance",
