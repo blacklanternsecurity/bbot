@@ -24,12 +24,15 @@ class web_report(BaseOutputModule):
 
     # the characters markdown lets a backslash escape
     _markdown_special_regex = re.compile(r"([\\`*_{}\[\]()#+\-.!])")
+    # a line break lets the text after it start a new markdown block
+    _line_break_regex = re.compile(r"[\r\n]+")
 
     def escape(self, text):
         """
-        Escape text from the scan for both HTML and markdown, so the report shows it exactly as written.
+        Escape text from the scan for both HTML and markdown, and keep it on one line, so the report shows it as written.
         """
-        return self._markdown_special_regex.sub(r"\\\1", html.escape(text))
+        text = self._line_break_regex.sub(" ", html.escape(text))
+        return self._markdown_special_regex.sub(r"\\\1", text)
 
     async def setup(self):
         html_css_file = self.config.get("css_theme_file", "")
