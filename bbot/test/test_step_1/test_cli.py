@@ -1325,3 +1325,36 @@ async def test_cli_custom_module_dir_trust(monkeypatch, capsys, tmp_path):
     assert canary.read_text() == "ran"
     # the prompt doesn't outlive the CLI run
     assert MODULE_LOADER.confirm_module_dir is None
+
+
+@pytest.mark.asyncio
+async def test_cli_validation_error_exit_code(monkeypatch, tmp_path):
+    """Preset validation and preset abort failures exit with status 2."""
+    exit_codes = []
+    monkeypatch.setattr(sys, "exit", exit_codes.append)
+    monkeypatch.setattr(os, "_exit", lambda *args, **kwargs: True)
+
+    cases = [
+        ["bbot", "-t", "example.com", "-y", "--dry-run", "-m", "nosuchmodule"],
+        ["bbot", "-t", "example.com", "-y", "--dry-run", "-em", "nosuchmodule"],
+        ["bbot", "-t", "example.com", "-y", "--dry-run", "-om", "nosuchmodule"],
+        ["bbot", "-t", "example.com", "-y", "--dry-run", "-f", "nosuchflag"],
+        ["bbot", "-t", "example.com", "-y", "--dry-run", "-c", "modules.nosuchmodule.x=1"],
+        ["bbot", "--list-modules", "-m", "nosuchmodule"],
+        ["bbot", "--custom-headers", "justastring", "--current-preset"],
+    ]
+    for argv in cases:
+        exit_codes.clear()
+        monkeypatch.setattr("sys.argv", argv)
+        result = await cli._main()
+        assert result is None
+        assert exit_codes == [2], f"Wrong exit status for {argv}: {exit_codes}"
+
+    # Preset condition aborting during scan setup also exits with status 2
+    abort_preset = tmp_path / "abort.yml"
+    abort_preset.write_text("conditions:\n  - \"{% if True %}{{ abort('stop scan') }}{% endif %}\"\n")
+    exit_codes.clear()
+    monkeypatch.setattr("sys.argv", ["bbot", "-p", str(abort_preset), "-t", "example.com", "-y", "--dry-run"])
+    result = await cli._main()
+    assert result is None
+    assert exit_codes == [2], f"Wrong exit status for preset abort: {exit_codes}"
