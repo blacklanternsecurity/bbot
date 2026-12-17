@@ -11,7 +11,7 @@
 <link href="../../modules/webbrute/" rel="prev"/>
 <link href="../3.0_breaking_changes/" rel="next"/>
 <link href="../../favicon.png" rel="icon"/>
-<meta content="mkdocs-1.6.1, mkdocs-material-9.8.0" name="generator"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.8.2" name="generator"/>
 <title>3.0 → 3.1 Breaking Changes - BBOT Docs</title>
 <link href="../../assets/stylesheets/main.57a0d79d.min.css" rel="stylesheet"/>
 <link href="../../assets/stylesheets/palette.fb2fffe2.min.css" rel="stylesheet"/>
@@ -20,7 +20,7 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="../../assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="../../assets/stylesheets/extra-style.t68fatsm.min.css" rel="stylesheet"/></head>
+<link href="../../assets/stylesheets/extra-style.l7eq1_jw.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
@@ -627,10 +627,41 @@
 </nav>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#command-line">
+<span class="md-ellipsis">
+      
+        Command Line
+      
+    </span>
+</a>
+<nav aria-label="Command Line" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#a-list-option-given-more-than-once-is-an-error">
+<span class="md-ellipsis">
+      
+        A list option given more than once is an error
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#cdnwaf-port-filtering">
 <span class="md-ellipsis">
       
         CDN/WAF Port Filtering
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#hosts-that-resolve-to-loopback">
+<span class="md-ellipsis">
+      
+        Hosts That Resolve to Loopback
       
     </span>
 </a>
@@ -664,10 +695,37 @@
 </a>
 </li>
 <li class="md-nav__item">
+<a class="md-nav__link" href="#gitlab_onprem-only-sends-its-token-to-hosts-you-name">
+<span class="md-ellipsis">
+      
+        gitlab_onprem only sends its token to hosts you name
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#waf_bypass-only-targets-scan-targets-by-default">
 <span class="md-ellipsis">
       
         waf_bypass only targets scan targets by default
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#gitdumper-is-removed">
+<span class="md-ellipsis">
+      
+        gitdumper is removed
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#trufflehog-is-flagged-invasive">
+<span class="md-ellipsis">
+      
+        trufflehog is flagged invasive
       
     </span>
 </a>
@@ -1224,6 +1282,20 @@
 <h3 id="nuclei-options-are-validated-up-front">Nuclei options are validated up front</h3>
 <p><code>modules.nuclei.severity</code>, <code>exclude_severity</code>, and <code>protocol_types</code> are now checked when the preset is validated. A typo that used to fail partway into a scan now stops the scan before it starts.</p>
 <hr/>
+<h2 id="command-line">Command Line</h2>
+<h3 id="a-list-option-given-more-than-once-is-an-error">A list option given more than once is an error</h3>
+<p>As of 3.1.1, an option that takes a list of values can be given only once per command. Before, a second occurrence replaced the first without a warning, so <code>-c a=1 -c b=2</code> only set <code>b</code>. BBOT now stops before the scan starts, with exit status 2:</p>
+<div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code>[ERRR] -c was given more than once. Put all of its values after a single -c.
+</code></pre></div>
+<p>Put all of the values after one flag:</p>
+<div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code><span style="color: #8B949E; font-style: italic"># 3.1.0 and earlier: only web.spider_depth was set</span>
+bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>evilcorp.com<span style="color: #6E7681"> </span>-c<span style="color: #6E7681"> </span>web.spider_distance<span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #A5D6FF">1</span><span style="color: #6E7681"> </span>-c<span style="color: #6E7681"> </span>web.spider_depth<span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #A5D6FF">2</span>
+
+<span style="color: #8B949E; font-style: italic"># 3.1.1</span>
+bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>evilcorp.com<span style="color: #6E7681"> </span>-c<span style="color: #6E7681"> </span>web.spider_distance<span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #A5D6FF">1</span><span style="color: #6E7681"> </span>web.spider_depth<span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #A5D6FF">2</span>
+</code></pre></div>
+<p>This covers every option that takes a list, including <code>-t</code>, <code>-s</code>, <code>-b</code>, <code>-p</code>, <code>-c</code>, <code>-m</code>, <code>-em</code>, <code>-f</code>, <code>-rf</code>, <code>-ef</code>, <code>-om</code>, <code>-eom</code>, <code>-H</code>, and <code>-C</code>. The short and long forms are the same option, so <code>-m http --modules robots</code> is an error too.</p>
+<hr/>
 <h2 id="cdnwaf-port-filtering">CDN/WAF Port Filtering</h2>
 <p>CDN/WAF port filtering moved out of the <code>portfilter</code> module and into the core, and it's now on by default.</p>
 <table>
@@ -1262,6 +1334,18 @@
 <p>Presets that list <code>portfilter</code> under <code>modules</code> need to be updated, since the module no longer exists.</p>
 </div>
 <hr/>
+<h2 id="hosts-that-resolve-to-loopback">Hosts That Resolve to Loopback</h2>
+<p>As of 3.1.1, active modules skip any host that resolves to a loopback address, such as <code>localhost.evilcorp.com</code> pointing at <code>127.0.0.1</code>, since scanning it means scanning the machine BBOT runs on. The host stays in the scan's output, tagged <code>loopback</code>. Passive modules still see it, and each in-scope one is reported as an <code>INFO</code> finding.</p>
+<p>Loopback addresses named in the target are still scanned, along with any hosts that resolve to them. If you scan a service on your own machine by a name that resolves to loopback, name the address in the target or turn the filter off:</p>
+<div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code><span style="color: #8B949E; font-style: italic"># name the loopback address in the target</span>
+bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>dev.evilcorp.com<span style="color: #6E7681"> </span><span style="color: #A5D6FF">127</span>.0.0.1
+
+<span style="color: #8B949E; font-style: italic"># or scan every host that resolves to loopback</span>
+bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>dev.evilcorp.com<span style="color: #6E7681"> </span>--allow-loopback
+</code></pre></div>
+<p><code>localhost</code> is one of these names. <code>bbot -t localhost:8080</code> is skipped by active modules until you add <code>--allow-loopback</code> or target <code>127.0.0.1:8080</code> instead.</p>
+<p>In a config or preset, the flag is <code>allow_loopback: true</code>. See <a href="../../scanning/tips_and_tricks/#hosts-that-resolve-to-loopback">Hosts That Resolve to Loopback</a> for details.</p>
+<hr/>
 <h2 id="modules">Modules</h2>
 <h3 id="lightfuzz-probes-waf-protected-hosts-instead-of-skipping-them"><code>lightfuzz</code> probes WAF-protected hosts instead of skipping them</h3>
 <p>In 3.0, lightfuzz skipped every host tagged <code>waf</code>. In 3.1, <code>modules.lightfuzz.avoid_wafs</code> defaults to <code>try_bypasses</code>: lightfuzz sends each WAF-tagged host a test payload in a POST body, first unpadded and then padded (the nowafpls technique). It fuzzes the host only if that probe gets past the WAF: either the padding gets the payload through, or the WAF didn't block it even unpadded. Even then, only request-body parameters are fuzzed. The <code>lightfuzz</code>, <code>lightfuzz-heavy</code>, <code>lightfuzz-max</code>, and <code>lightfuzz-xss</code> presets also enable the <code>nowafpls</code> module, which runs the same probe on every WAF-tagged host and emits a <code>FINDING</code> when padding gets through. Expect more traffic to WAF-fronted targets after upgrading. See <a href="../../modules/lightfuzz/#waf-handling">WAF Handling</a>.</p>
@@ -1292,8 +1376,26 @@
 </code></pre></div>
 <h3 id="dnsdumpster-requires-an-api-key"><code>dnsdumpster</code> requires an API key</h3>
 <p>dnsdumpster no longer has a keyless mode. Set <code>modules.dnsdumpster.api_key</code>, or the module is disabled at setup.</p>
+<h3 id="gitlab_onprem-only-sends-its-token-to-hosts-you-name"><code>gitlab_onprem</code> only sends its token to hosts you name</h3>
+<p><code>gitlab_onprem</code> now sends its access token only to the hosts listed in the new <code>modules.gitlab_onprem.api_key_hosts</code> option. Any other GitLab server is still queried, without the token. If you use a token, name the hosts it is for:</p>
+<div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code><span style="color: #7EE787">modules</span><span style="color: #E6EDF3">:</span>
+<span style="color: #6E7681">  </span><span style="color: #7EE787">gitlab_onprem</span><span style="color: #E6EDF3">:</span>
+<span style="color: #6E7681">    </span><span style="color: #7EE787">api_key</span><span style="color: #E6EDF3">:</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">&lt;your token&gt;</span>
+<span style="color: #6E7681">    </span><span style="color: #7EE787">api_key_hosts</span><span style="color: #E6EDF3">:</span>
+<span style="color: #6E7681">      </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">gitlab.evilcorp.com</span>
+</code></pre></div>
+<p>Entries are hostnames, IP addresses, or CIDR ranges, and a hostname doesn't cover its subdomains. With a token set and no hosts listed, BBOT warns at startup and sends the token nowhere.</p>
+<p>Repositories and groups are now reported at the address BBOT queried the instance on, whatever host the instance names in its response.</p>
 <h3 id="waf_bypass-only-targets-scan-targets-by-default"><code>waf_bypass</code> only targets scan targets by default</h3>
 <p><code>modules.waf_bypass.scan_targets_only</code> now defaults to <code>true</code>, so bypasses are only attempted against hosts named in the scan's targets or seeds. Set it to <code>false</code> for the old behavior.</p>
+<h3 id="gitdumper-is-removed"><code>gitdumper</code> is removed</h3>
+<p><code>gitdumper</code>, the module that downloaded exposed <code>.git</code> directories, is removed in 3.1.1. BBOT 3.1.0 still includes it.</p>
+<p>The <code>git</code> module still detects exposed <code>.git</code> directories and reports them. Their contents are no longer downloaded, so <code>trufflehog</code> no longer scans them.</p>
+<p>If a preset, <code>-m</code> list or <code>-em</code> list names <code>gitdumper</code>, or your config sets <code>modules.gitdumper</code> options, remove them: BBOT now reports an error for each. Scans that picked it up through the <code>code-enum</code> flag or preset, or through <code>kitchen-sink</code>, need no change.</p>
+<h3 id="trufflehog-is-flagged-invasive"><code>trufflehog</code> is flagged <code>invasive</code></h3>
+<p>As of 3.1.1, <code>trufflehog</code> has the <code>invasive</code> flag instead of <code>safe</code>, because verifying a credential it finds can mean logging in with it.</p>
+<p>A scan that requires <code>safe</code> (<code>-rf safe</code>) or excludes <code>invasive</code> (<code>-ef invasive</code>) no longer runs trufflehog, even when the module is named with <code>-m</code> or enabled through the <code>code-enum</code> flag. BBOT only says so in its debug output. To keep running trufflehog, remove that flag filter from the scan.</p>
+<p>The new <code>modules.trufflehog.verify</code> option turns verification off, and trufflehog then reports every credential as a possible secret. The module keeps the <code>invasive</code> flag either way, so turning verification off doesn't bring it back into a scan that filters by flag.</p>
 <h3 id="wayback-checks-hosts-before-emitting-urls"><code>wayback</code> checks hosts before emitting URLs</h3>
 <p>With <code>urls: true</code>, wayback now probes each host once and drops URLs on hosts that don't respond. Expect fewer, but live, URLs from wayback.</p>
 <h3 id="api-requests-identify-as-bbot">API requests identify as BBOT</h3>
@@ -1346,7 +1448,7 @@
 <div class="md-dialog__inner md-typeset"></div>
 </div>
 <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.tooltips", "navigation.tabs", "navigation.sections", "navigation.expand", "toc.integrate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "Stable", "provider": "mike"}}</script>
-<script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+<script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
 <script src="../../javascripts/tablesort.js"></script>
 <script src="../../javascripts/tablesort.min.js"></script>
 <script src="../../javascripts/vega@5.js"></script>

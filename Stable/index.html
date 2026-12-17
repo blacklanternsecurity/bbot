@@ -10,7 +10,7 @@
 <link href="https://blacklanternsecurity.github.io/bbot/Stable/" rel="canonical"/>
 <link href="how_it_works/" rel="next"/>
 <link href="favicon.png" rel="icon"/>
-<meta content="mkdocs-1.6.1, mkdocs-material-9.8.0" name="generator"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.8.2" name="generator"/>
 <title>Getting Started - BBOT Docs</title>
 <link href="assets/stylesheets/main.57a0d79d.min.css" rel="stylesheet"/>
 <link href="assets/stylesheets/palette.fb2fffe2.min.css" rel="stylesheet"/>
@@ -19,7 +19,7 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="assets/stylesheets/extra-style.t68fatsm.min.css" rel="stylesheet"/></head>
+<link href="assets/stylesheets/extra-style.l7eq1_jw.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
@@ -1045,18 +1045,19 @@
 pipx<span style="color: #6E7681"> </span>install<span style="color: #6E7681"> </span>bbot
 
 <span style="color: #8B949E; font-style: italic"># bleeding edge (dev branch)</span>
-pipx<span style="color: #6E7681"> </span>install<span style="color: #6E7681"> </span>--pip-args<span style="color: #6E7681"> </span><span style="color: #A5D6FF">'\--pre'</span><span style="color: #6E7681"> </span>bbot
+pipx<span style="color: #6E7681"> </span>install<span style="color: #6E7681"> </span>git+https://github.com/blacklanternsecurity/bbot@dev
 
 <span style="color: #8B949E; font-style: italic"># execute bbot command</span>
 bbot<span style="color: #6E7681"> </span>--help
 </code></pre></div>
+<p>Installing <code>dev</code> from git can build dependencies from source, which may need a <a href="https://rustup.rs">Rust toolchain</a>.</p>
 <h3 id="docker">Docker</h3>
-<p><a href="https://hub.docker.com/r/blacklanternsecurity/bbot">Docker images</a> are provided, along with helper script <code>bbot-docker.sh</code> to persist your scan data. Images come in four flavors: <code>dev</code>, <code>dev-full</code>, <code>stable</code>, and <code>stable-full</code>. <code>dev</code> is the latest bleeding edge version. <code>-full</code> images are larger and have all of BBOT's module dependencies preinstalled (wordlists, pip packages, etc.).</p>
+<p>Docker images are provided on <a href="https://hub.docker.com/r/blacklanternsecurity/bbot">Docker Hub</a> and <a href="https://github.com/blacklanternsecurity/bbot/pkgs/container/bbot">GHCR</a>, along with helper script <code>bbot-docker.sh</code> to persist your scan data. Releases are on Docker Hub as <code>stable</code> and <code>stable-full</code>. The bleeding edge <code>dev</code> and <code>dev-full</code> images are built from every push to <code>dev</code> and published to GHCR at <code>ghcr.io/blacklanternsecurity/bbot</code>. <code>-full</code> images are larger and have all of BBOT's module dependencies preinstalled (wordlists, pip packages, etc.). Docker Hub's <code>dev</code> tags and the <code>--pre</code> PyPI builds are no longer updated.</p>
 <p>Scans are output to <code>~/.bbot/scans</code> (the usual place for BBOT scan data).</p>
 <div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code><span style="color: #8B949E; font-style: italic"># dev (bleeding edge)</span>
-docker<span style="color: #6E7681"> </span>run<span style="color: #6E7681"> </span>-it<span style="color: #6E7681"> </span>blacklanternsecurity/bbot<span style="color: #6E7681"> </span>--help
+docker<span style="color: #6E7681"> </span>run<span style="color: #6E7681"> </span>-it<span style="color: #6E7681"> </span>ghcr.io/blacklanternsecurity/bbot:dev<span style="color: #6E7681"> </span>--help
 <span style="color: #8B949E; font-style: italic"># dev (bleeding edge - full)</span>
-docker<span style="color: #6E7681"> </span>run<span style="color: #6E7681"> </span>-it<span style="color: #6E7681"> </span>blacklanternsecurity/bbot:dev-full<span style="color: #6E7681"> </span>--help
+docker<span style="color: #6E7681"> </span>run<span style="color: #6E7681"> </span>-it<span style="color: #6E7681"> </span>ghcr.io/blacklanternsecurity/bbot:dev-full<span style="color: #6E7681"> </span>--help
 
 <span style="color: #8B949E; font-style: italic"># stable</span>
 docker<span style="color: #6E7681"> </span>run<span style="color: #6E7681"> </span>-it<span style="color: #6E7681"> </span>blacklanternsecurity/bbot:stable<span style="color: #6E7681"> </span>--help
@@ -1155,7 +1156,7 @@ bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>
 <div class="md-dialog__inner md-typeset"></div>
 </div>
 <script id="__config" type="application/json">{"annotate": null, "base": ".", "features": ["content.code.copy", "content.tooltips", "navigation.tabs", "navigation.sections", "navigation.expand", "toc.integrate"], "search": "assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "Stable", "provider": "mike"}}</script>
-<script src="assets/javascripts/bundle.c21346df.min.js"></script>
+<script src="assets/javascripts/bundle.a5f9d56c.min.js"></script>
 <script src="javascripts/tablesort.js"></script>
 <script src="javascripts/tablesort.min.js"></script>
 <script src="javascripts/vega@5.js"></script>

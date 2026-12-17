@@ -11,7 +11,7 @@
 <link href="../output/" rel="prev"/>
 <link href="../advanced/" rel="next"/>
 <link href="../../favicon.png" rel="icon"/>
-<meta content="mkdocs-1.6.1, mkdocs-material-9.8.0" name="generator"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.8.2" name="generator"/>
 <title>Tips and Tricks - BBOT Docs</title>
 <link href="../../assets/stylesheets/main.57a0d79d.min.css" rel="stylesheet"/>
 <link href="../../assets/stylesheets/palette.fb2fffe2.min.css" rel="stylesheet"/>
@@ -20,7 +20,7 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="../../assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="../../assets/stylesheets/extra-style.t68fatsm.min.css" rel="stylesheet"/></head>
+<link href="../../assets/stylesheets/extra-style.l7eq1_jw.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
@@ -444,6 +444,15 @@
 <span class="md-ellipsis">
       
         CDN/WAF Port Filtering
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#hosts-that-resolve-to-loopback">
+<span class="md-ellipsis">
+      
+        Hosts That Resolve to Loopback
       
     </span>
 </a>
@@ -1250,6 +1259,7 @@ bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>
 <h3 id="cdnwaf-port-filtering">CDN/WAF Port Filtering</h3>
 <p>CDNs and WAFs like Cloudflare answer on many ports (e.g. 2052-2096, 8080, 8443) for every host behind them. Port sources like <code>shodan_idb</code> and <code>portscan</code> report these as open, but they rarely lead anywhere useful, and probing them wastes a lot of time. By default, BBOT drops open ports and URLs on hosts tagged <code>cdn</code> or <code>waf</code> unless the port is 80 or 443.</p>
 <p>Ports you explicitly target are never filtered. For example, <code>-t www.evilcorp.com:8443</code> keeps that port and anything discovered on it, even if the host is behind a CDN.</p>
+<p>The same filter covers catch-all hosts, which accept a connection on any port, like some cloud load balancers and tarpits. Passive port sources can list hundreds or thousands of open ports for these, so when <code>shodan_idb</code>, <code>shodan_enterprise</code> or <code>censys_ip</code> lists more than <code>cdn_port_filter.max_ports</code> (100 by default) open TCP ports for a host, only the allowed ports and any ports you explicitly targeted are kept. The cap doesn't apply to <code>portscan</code>. Set <code>max_ports</code> to <code>0</code> to turn off just this check.</p>
 <p>To turn the filter off and keep every port:</p>
 <div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code>bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>evilcorp.com<span style="color: #6E7681"> </span>--allow-cdn-ports
 </code></pre></div>
@@ -1270,8 +1280,20 @@ bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>
 <span style="color: #6E7681">      </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">80</span>
 <span style="color: #6E7681">      </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">443</span>
 <span style="color: #6E7681">      </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">8443</span>
+<span style="color: #6E7681">    </span><span style="color: #8B949E; font-style: italic"># hosts that passive port sources list with more open ports than this keep only allowed_ports (0 = off)</span>
+<span style="color: #6E7681">    </span><span style="color: #7EE787">max_ports</span><span style="color: #E6EDF3">:</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">100</span>
 </code></pre></div>
 <div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code>bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>evilcorp.com<span style="color: #6E7681"> </span>-p<span style="color: #6E7681"> </span>cdn_ports.yml
+</code></pre></div>
+<h3 id="hosts-that-resolve-to-loopback">Hosts That Resolve to Loopback</h3>
+<p>Some domains have DNS records pointing to loopback, e.g. <code>localhost.evilcorp.com</code> resolving to <code>127.0.0.1</code>. Scanning such a host means scanning the machine BBOT runs on, so by default active modules skip any host that resolves to a loopback address (<code>127.0.0.0/8</code>, <code>::1</code>, <code>0.0.0.0</code>). Passive modules still see it, and it stays in the scan's output, tagged <code>loopback</code>.</p>
+<p>Each in-scope name like this is also reported as an <code>INFO</code> finding. A filter that trusts the target's domain, for example one meant to stop SSRF, would let the name through to the server's own loopback.</p>
+<p>Loopback addresses you explicitly target are always scanned, along with any hosts that resolve to them. For example, <code>-t evilcorp.com 127.0.0.1</code> scans <code>localhost.evilcorp.com</code>. <code>localhost</code> itself is a name that resolves to loopback, so to scan a service on your own machine, target its address (<code>-t 127.0.0.1:8080</code>) or pass <code>--allow-loopback</code>.</p>
+<p>To scan every host that resolves to loopback:</p>
+<div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code>bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>evilcorp.com<span style="color: #6E7681"> </span>--allow-loopback
+</code></pre></div>
+<p>To skip these hosts without reporting them:</p>
+<div class="highlight" style="background: #0d1117"><pre style="line-height: 125%;"><span></span><code>bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>evilcorp.com<span style="color: #6E7681"> </span>-c<span style="color: #6E7681"> </span>modules.dnsresolve.loopback_finding<span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #E6EDF3">false</span>
 </code></pre></div>
 <h3 id="custom-http-proxy">Custom HTTP Proxy</h3>
 <p>Web pentesters may appreciate BBOT's ability to quickly populate Burp Suite site maps for all subdomains in a target. If your scan includes gowitness, this will capture the traffic as if you manually visited each website in your browser -- including auxiliary web resources and javascript API calls. To accomplish this, set the <code>web.http_proxy</code> config option like so:</p>
@@ -1354,7 +1376,7 @@ bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>
 <div class="md-dialog__inner md-typeset"></div>
 </div>
 <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.tooltips", "navigation.tabs", "navigation.sections", "navigation.expand", "toc.integrate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "Stable", "provider": "mike"}}</script>
-<script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+<script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
 <script src="../../javascripts/tablesort.js"></script>
 <script src="../../javascripts/tablesort.min.js"></script>
 <script src="../../javascripts/vega@5.js"></script>

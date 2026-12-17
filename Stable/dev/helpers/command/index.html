@@ -11,7 +11,7 @@
 <link href="../" rel="prev"/>
 <link href="../dns/" rel="next"/>
 <link href="../../../favicon.png" rel="icon"/>
-<meta content="mkdocs-1.6.1, mkdocs-material-9.8.0" name="generator"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.8.2" name="generator"/>
 <title>Command - BBOT Docs</title>
 <link href="../../../assets/stylesheets/main.57a0d79d.min.css" rel="stylesheet"/>
 <link href="../../../assets/stylesheets/palette.fb2fffe2.min.css" rel="stylesheet"/>
@@ -20,7 +20,7 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="../../../assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="../../../assets/stylesheets/extra-style.t68fatsm.min.css" rel="stylesheet"/></head>
+<link href="../../../assets/stylesheets/extra-style.l7eq1_jw.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
@@ -1140,7 +1140,7 @@ Examples:
                     <span style="color: #FF7B72">raise</span> <span style="color: #E6EDF3">CalledProcessError(proc</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">returncode,</span> <span style="color: #E6EDF3">command,</span> <span style="color: #E6EDF3">output</span><span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #E6EDF3">stdout,</span> <span style="color: #E6EDF3">stderr</span><span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #E6EDF3">stderr)</span>
                 <span style="color: #FF7B72">if</span> <span style="color: #E6EDF3">stderr</span> <span style="color: #FF7B72; font-weight: bold">and</span> <span style="color: #E6EDF3">log_stderr:</span>
                     <span style="color: #E6EDF3">command_str</span> <span style="color: #FF7B72; font-weight: bold">=</span> <span style="color: #A5D6FF">" "</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">join(command)</span>
-                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">warning(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"Stderr for run({</span><span style="color: #E6EDF3">command_str</span><span style="color: #A5D6FF">}):</span><span style="color: #79C0FF">\n\t</span><span style="color: #A5D6FF">{</span><span style="color: #E6EDF3">stderr</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">)</span>
+                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">warning(self</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">redact(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"Stderr for run({</span><span style="color: #E6EDF3">command_str</span><span style="color: #A5D6FF">}):</span><span style="color: #79C0FF">\n\t</span><span style="color: #A5D6FF">{</span><span style="color: #E6EDF3">stderr</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">))</span>
 
             <span style="color: #FF7B72">return</span> <span style="color: #E6EDF3">CompletedProcess(command,</span> <span style="color: #E6EDF3">proc</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">returncode,</span> <span style="color: #E6EDF3">stdout,</span> <span style="color: #E6EDF3">stderr)</span>
         <span style="color: #FF7B72">finally</span><span style="color: #E6EDF3">:</span>
@@ -1389,7 +1389,7 @@ If an error occurs during execution, it can optionally raise an error or just lo
                     <span style="color: #FF7B72">raise</span>
                 <span style="color: #FF7B72">except</span> <span style="color: #F0883E; font-weight: bold">ValueError</span> <span style="color: #FF7B72">as</span> <span style="color: #E6EDF3">e:</span>
                     <span style="color: #E6EDF3">command_str</span> <span style="color: #FF7B72; font-weight: bold">=</span> <span style="color: #A5D6FF">" "</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">join(command)</span>
-                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">warning(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"Error executing command {</span><span style="color: #E6EDF3">command_str</span><span style="color: #A5D6FF">}: {</span><span style="color: #E6EDF3">e</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">)</span>
+                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">warning(self</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">redact(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"Error executing command {</span><span style="color: #E6EDF3">command_str</span><span style="color: #A5D6FF">}: {</span><span style="color: #E6EDF3">e</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">))</span>
                     <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">trace(traceback</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">format_exc())</span>
                     <span style="color: #FF7B72">continue</span>
                 <span style="color: #FF7B72">if</span> <span style="color: #FF7B72; font-weight: bold">not</span> <span style="color: #E6EDF3">line:</span>
@@ -1404,7 +1404,7 @@ If an error occurs during execution, it can optionally raise an error or just lo
                 <span style="color: #FF7B72">try</span><span style="color: #E6EDF3">:</span>
                     <span style="color: #FF7B72">await</span> <span style="color: #E6EDF3">input_task</span>
                 <span style="color: #FF7B72">except</span> <span style="color: #F0883E; font-weight: bold">ConnectionError</span><span style="color: #E6EDF3">:</span>
-                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">trace(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"ConnectionError in command: {</span><span style="color: #E6EDF3">command</span><span style="color: #A5D6FF">}, kwargs={</span><span style="color: #E6EDF3">kwargs</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">)</span>
+                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">trace(self</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">redact(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"ConnectionError in command: {</span><span style="color: #E6EDF3">command</span><span style="color: #A5D6FF">}, kwargs={</span><span style="color: #E6EDF3">kwargs</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">))</span>
                     <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">trace(traceback</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">format_exc())</span>
             <span style="color: #FF7B72">await</span> <span style="color: #E6EDF3">proc</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">wait()</span>
 
@@ -1420,7 +1420,7 @@ If an error occurs during execution, it can optionally raise an error or just lo
                 <span style="color: #8B949E; font-style: italic"># surface stderr</span>
                 <span style="color: #FF7B72">if</span> <span style="color: #E6EDF3">stderr</span> <span style="color: #FF7B72; font-weight: bold">and</span> <span style="color: #E6EDF3">log_stderr:</span>
                     <span style="color: #E6EDF3">command_str</span> <span style="color: #FF7B72; font-weight: bold">=</span> <span style="color: #A5D6FF">" "</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">join(command)</span>
-                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">warning(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"Stderr for run_live({</span><span style="color: #E6EDF3">command_str</span><span style="color: #A5D6FF">}):</span><span style="color: #79C0FF">\n\t</span><span style="color: #A5D6FF">{</span><span style="color: #E6EDF3">stderr</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">)</span>
+                    <span style="color: #E6EDF3">log</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">warning(self</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">redact(</span><span style="color: #79C0FF">f</span><span style="color: #A5D6FF">"Stderr for run_live({</span><span style="color: #E6EDF3">command_str</span><span style="color: #A5D6FF">}):</span><span style="color: #79C0FF">\n\t</span><span style="color: #A5D6FF">{</span><span style="color: #E6EDF3">stderr</span><span style="color: #A5D6FF">}"</span><span style="color: #E6EDF3">))</span>
         <span style="color: #FF7B72">finally</span><span style="color: #E6EDF3">:</span>
             <span style="color: #E6EDF3">proc_tracker</span><span style="color: #FF7B72; font-weight: bold">.</span><span style="color: #E6EDF3">discard(proc)</span>
             <span style="color: #8B949E; font-style: italic"># Kill the subprocess if it's still running (e.g. generator was cancelled/closed)</span>
@@ -1465,7 +1465,7 @@ If an error occurs during execution, it can optionally raise an error or just lo
 <div class="md-dialog__inner md-typeset"></div>
 </div>
 <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.code.copy", "content.tooltips", "navigation.tabs", "navigation.sections", "navigation.expand", "toc.integrate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "Stable", "provider": "mike"}}</script>
-<script src="../../../assets/javascripts/bundle.c21346df.min.js"></script>
+<script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
 <script src="../../../javascripts/tablesort.js"></script>
 <script src="../../../javascripts/tablesort.min.js"></script>
 <script src="../../../javascripts/vega@5.js"></script>

@@ -11,7 +11,7 @@
 <link href="../contribution/" rel="prev"/>
 <link href="../troubleshooting/" rel="next"/>
 <link href="../favicon.png" rel="icon"/>
-<meta content="mkdocs-1.6.1, mkdocs-material-9.8.0" name="generator"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.8.2" name="generator"/>
 <title>Release History - BBOT Docs</title>
 <link href="../assets/stylesheets/main.57a0d79d.min.css" rel="stylesheet"/>
 <link href="../assets/stylesheets/palette.fb2fffe2.min.css" rel="stylesheet"/>
@@ -20,13 +20,13 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="../assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="../assets/stylesheets/extra-style.t68fatsm.min.css" rel="stylesheet"/></head>
+<link href="../assets/stylesheets/extra-style.l7eq1_jw.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
 <label class="md-overlay" for="__drawer"></label>
 <div data-md-component="skip">
-<a class="md-skip" href="#310-nov-10-2026">
+<a class="md-skip" href="#311-dec-17-2026">
           Skip to content
         </a>
 </div>
@@ -622,6 +622,64 @@
     </label>
 <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
 <li class="md-nav__item">
+<a class="md-nav__link" href="#311-dec-17-2026">
+<span class="md-ellipsis">
+      
+        3.1.1 - Dec 17, 2026
+      
+    </span>
+</a>
+<nav aria-label="3.1.1 - Dec 17, 2026" class="md-nav">
+<ul class="md-nav__list">
+<li class="md-nav__item">
+<a class="md-nav__link" href="#security">
+<span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#features">
+<span class="md-ellipsis">
+      
+        Features
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#fixes">
+<span class="md-ellipsis">
+      
+        Fixes
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#dependencies-and-tools">
+<span class="md-ellipsis">
+      
+        Dependencies and tools
+      
+    </span>
+</a>
+</li>
+<li class="md-nav__item">
+<a class="md-nav__link" href="#maintenance">
+<span class="md-ellipsis">
+      
+        Maintenance
+      
+    </span>
+</a>
+</li>
+</ul>
+</nav>
+</li>
+<li class="md-nav__item">
 <a class="md-nav__link" href="#310-nov-10-2026">
 <span class="md-ellipsis">
       
@@ -686,7 +744,7 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#security">
+<a class="md-nav__link" href="#security_1">
 <span class="md-ellipsis">
       
         Security
@@ -735,7 +793,7 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#maintenance">
+<a class="md-nav__link" href="#maintenance_1">
 <span class="md-ellipsis">
       
         Maintenance
@@ -757,7 +815,7 @@
 <nav aria-label="3.0.1 - Jul 21, 2026" class="md-nav">
 <ul class="md-nav__list">
 <li class="md-nav__item">
-<a class="md-nav__link" href="#fixes">
+<a class="md-nav__link" href="#fixes_1">
 <span class="md-ellipsis">
       
         Fixes
@@ -878,7 +936,7 @@
 </a>
 </li>
 <li class="md-nav__item">
-<a class="md-nav__link" href="#security_1">
+<a class="md-nav__link" href="#security_2">
 <span class="md-ellipsis">
       
         Security
@@ -1527,6 +1585,80 @@
 <div class="md-content" data-md-component="content">
 <article class="md-content__inner md-typeset">
 <h1>Release History</h1>
+<h3 id="311-dec-17-2026">3.1.1 - Dec 17, 2026</h3>
+<ul>
+<li><a href="https://github.com/blacklanternsecurity/bbot/pull/3734">https://github.com/blacklanternsecurity/bbot/pull/3734</a></li>
+</ul>
+<div class="admonition warning">
+<p class="admonition-title">Check your setup before upgrading</p>
+<p>3.1.1 includes changes that can affect existing presets, configs, and command lines. Each one is also described in the <a href="../migration/3.1_breaking_changes/">3.0 to 3.1 migration guide</a>.</p>
+<ul>
+<li><strong><code>gitdumper</code> is removed</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3726">#3726</a>). A preset, <code>-m</code> list or <code>-em</code> list that names it, or a config that sets <code>modules.gitdumper</code> options, now gets an error. Scans that picked it up through the <code>code-enum</code> flag or preset need no change.</li>
+<li><strong><code>gitlab_onprem</code> needs <code>api_key_hosts</code></strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3723">#3723</a>). With a token set and no hosts named, the module warns and sends no token.</li>
+<li><strong><code>trufflehog</code> is flagged <code>invasive</code> instead of <code>safe</code></strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3704">#3704</a>). Scans that require <code>safe</code> or exclude <code>invasive</code> no longer run it.</li>
+<li><strong>A CLI list option given more than once is an error</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3690">#3690</a>). <code>-c a=1 -c b=2</code> used to keep only the last one. Put all of the values after a single flag.</li>
+<li><strong>Active modules skip hosts that resolve to loopback</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3648">#3648</a>). Loopback addresses named in the target are still scanned, and <code>--allow-loopback</code> turns the filter off.</li>
+</ul>
+</div>
+<h4 id="security">Security</h4>
+<ul>
+<li><strong><code>gitdumper</code> removed</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3726">#3726</a>). Because of ongoing security issues, the module is removed. It may be reintroduced in the future, when time for a full redesign is available. The <code>git</code> module still detects exposed <code>.git</code> directories and reports them.</li>
+<li><strong><code>gitlab_onprem</code> sends its access token only to hosts you name</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3723">#3723</a>), through the new <code>modules.gitlab_onprem.api_key_hosts</code> option. Repositories and groups are reported on the instance that was queried. A GitHub token is now shared only between the GitHub modules.</li>
+<li><strong>API tokens stay off tool command lines and out of scan logs</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3693">#3693</a>). The values of sensitive options are masked wherever BBOT logs a command line, including its own, and in <code>output.nmap.xml</code>.</li>
+<li><strong>Active modules stay off hosts that resolve to loopback</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3648">#3648</a>), so a DNS record pointing at <code>127.0.0.1</code> no longer aims them at the machine BBOT runs on. <code>dnsresolve</code> tags these hosts <code>loopback</code> and reports each in-scope one as an <code>INFO</code> finding. New <code>allow_loopback</code> option and <code>--allow-loopback</code> flag.</li>
+<li><strong>The dependency installer's data folder is owner-only</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3724">#3724</a>). It is set to mode <code>0700</code> when the installer starts, including a folder left by an earlier version.</li>
+<li><strong><code>git_clone</code> keeps clones inside the output directory</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3719">#3719</a>).</li>
+<li><strong><code>postman_download</code> builds a new archive on each save</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3725">#3725</a>) instead of writing into whatever was already at that path.</li>
+<li><strong><code>asset_inventory</code> escapes formula cells in <code>asset-inventory.csv</code></strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3720">#3720</a>), so a spreadsheet shows text from the scan as text.</li>
+<li><strong><code>web_report</code> escapes Markdown in text from the scan</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3727">#3727</a>), so the report shows it as written instead of rendering it as formatting, links or headings.</li>
+<li><strong>Discovery context placeholders can read only a fixed set of event fields</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3722">#3722</a>).</li>
+<li><strong>interactsh:</strong> the client key is now 2048-bit, and the session secret is kept out of logs (<a href="https://github.com/blacklanternsecurity/bbot/pull/3706">#3706</a>).</li>
+<li><strong>Security policy added</strong> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3688">#3688</a>). <code>SECURITY.md</code> describes BBOT's threat model and what is treated as a vulnerability.</li>
+<li><strong>Dependency updates that resolve GitHub security alerts</strong>, all in the lock file: certifi 2026.1.4 to 2026.10.18 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3639">#3639</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3728">#3728</a>), dnspython 2.9.1 to 2.9.2 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3653">#3653</a>), filelock 4.2.4 to 4.3.3 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3711">#3711</a>), opentelemetry-api 1.45.0 to 1.45.2 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3654">#3654</a>), soupsieve 3.0.3 to 4.1.3 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3674">#3674</a>), tornado 6.5.10 to 6.6.1 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3652">#3652</a>) and virtualenv 21.14.11 to 21.14.13 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3640">#3640</a>).</li>
+</ul>
+<h4 id="features">Features</h4>
+<ul>
+<li><strong>trufflehog:</strong> new <code>verify</code> option (<a href="https://github.com/blacklanternsecurity/bbot/pull/3704">#3704</a>). Turned off, trufflehog checks no credential against the service it belongs to and reports each one as a possible secret. New <code>collapse_duplicates</code> option, on by default, reports a secret found in HTTP responses once per host instead of once per page (<a href="https://github.com/blacklanternsecurity/bbot/pull/3589">#3589</a>).</li>
+<li><strong>Catch-all hosts:</strong> new <code>cdn_port_filter.max_ports</code> option, default 100 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3663">#3663</a>). When a passive port source lists more open ports than that for one host, <code>shodan_idb</code>, <code>shodan_enterprise</code> and <code>censys_ip</code> keep only the allowed ports and any that were explicitly targeted.</li>
+<li><strong>wayback</strong> drops archived URLs that run through a crawl loop (<a href="https://github.com/blacklanternsecurity/bbot/pull/3702">#3702</a>).</li>
+<li><strong>URLs with an unfilled <code>{placeholder}</code> path segment</strong> are tagged <code>spider-max</code> and are never requested (<a href="https://github.com/blacklanternsecurity/bbot/pull/3701">#3701</a>).</li>
+<li><strong>otilabs</strong> accepts an OTI Labs key (<a href="https://github.com/blacklanternsecurity/bbot/pull/3731">#3731</a>). A key that starts with <code>oti_</code> is used against <code>oti-labs.com</code> directly, and any other key goes through RapidAPI as before.</li>
+<li><strong><code>parameter_blacklist</code></strong> gains two ServiceNow cache busters (<a href="https://github.com/blacklanternsecurity/bbot/pull/3657">#3657</a>).</li>
+</ul>
+<h4 id="fixes">Fixes</h4>
+<ul>
+<li>lightfuzz: echo loops are cut short by lowering <code>max_baseline_generations</code> from 10 to 2 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3661">#3661</a>), and baseline responses for a page's own parameters no longer become new URLs (<a href="https://github.com/blacklanternsecurity/bbot/pull/3651">#3651</a>).</li>
+<li>excavate no longer reports parameters on template placeholders or escaped links (<a href="https://github.com/blacklanternsecurity/bbot/pull/3656">#3656</a>).</li>
+<li>js_unpacker's regexes no longer hang on large scripts (<a href="https://github.com/blacklanternsecurity/bbot/pull/3647">#3647</a>).</li>
+<li>Response titles are extracted in linear time (<a href="https://github.com/blacklanternsecurity/bbot/pull/3681">#3681</a>).</li>
+<li>Repeated <code>Content-Length</code> headers no longer raise an error that dropped the rest of an <code>http</code> batch (<a href="https://github.com/blacklanternsecurity/bbot/pull/3683">#3683</a>).</li>
+<li>retirejs reports a script that no page loaded at the script's own URL, instead of dropping the finding (<a href="https://github.com/blacklanternsecurity/bbot/pull/3698">#3698</a>).</li>
+<li>nuclei's template download uses <code>GITHUB_TOKEN</code> when it is set, which avoids GitHub's unauthenticated rate limit (<a href="https://github.com/blacklanternsecurity/bbot/pull/3655">#3655</a>).</li>
+<li>ip2location uses the HTTPS API endpoint (<a href="https://github.com/blacklanternsecurity/bbot/pull/3703">#3703</a>).</li>
+<li>censys_ip no longer crashes on a service with no transport protocol (<a href="https://github.com/blacklanternsecurity/bbot/pull/3663">#3663</a>).</li>
+<li>git_clone no longer asks for a redundant <code>git</code> system package (<a href="https://github.com/blacklanternsecurity/bbot/pull/3615">#3615</a>).</li>
+<li>The unused <code>docker</code> shared dependency is removed (<a href="https://github.com/blacklanternsecurity/bbot/pull/3695">#3695</a>). A custom module that lists it in <code>deps_common</code> no longer loads.</li>
+<li>Argument errors exit with status 2 and are printed under <code>--silent</code> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3690">#3690</a>).</li>
+<li>A preset that fails validation, or a preset condition that aborts the scan, exits with status 2 instead of 0 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3732">#3732</a>).</li>
+<li><code>bbot-docker.sh</code> requests the <code>linux/amd64</code> image on any architecture (<a href="https://github.com/blacklanternsecurity/bbot/pull/3638">#3638</a>).</li>
+</ul>
+<h4 id="dependencies-and-tools">Dependencies and tools</h4>
+<ul>
+<li>trufflehog 3.99.8 to 3.100.1 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3641">#3641</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3670">#3670</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3680">#3680</a>); trajan 1.0.0 to 1.0.2 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3669">#3669</a>).</li>
+<li>The Docker images are built on <code>python:3.15-slim</code> instead of <code>python:3.11-slim</code> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3632">#3632</a>).</li>
+<li>Wider ranges: <code>websockets</code> up to 17.x, <code>cachetools</code> up to 8.x.</li>
+<li>Other lock file updates: websockets 17.4, cachetools 8.0.5, requests 2.34.2, pycryptodome 4.7.0, pydantic 2.14.4, xmltodict 1.0.6, cloudcheck 11.2.1, asndb 1.1.1, pyyaml 6.0.4, regex 2026.12.2, zstandard 0.26.0. The updates tied to security alerts are listed under Security.</li>
+<li>The lock now targets Python 3.11.5 and newer, so it holds a single soupsieve version (<a href="https://github.com/blacklanternsecurity/bbot/pull/3674">#3674</a>). <code>requires-python</code> is unchanged.</li>
+</ul>
+<h4 id="maintenance">Maintenance</h4>
+<ul>
+<li>Version set to 3.1.1 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3733">#3733</a>).</li>
+<li>Releases publish from a reviewed merge to <code>stable</code>, and tests run through shared org workflows (<a href="https://github.com/blacklanternsecurity/bbot/pull/3582">#3582</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3662">#3662</a>).</li>
+<li>Docs and tool-version automation run through an org App instead of a personal token (<a href="https://github.com/blacklanternsecurity/bbot/pull/3694">#3694</a>). The version updater takes the newest release that has assets (<a href="https://github.com/blacklanternsecurity/bbot/pull/3700">#3700</a>).</li>
+<li>Each test run gets its own directories (<a href="https://github.com/blacklanternsecurity/bbot/pull/3643">#3643</a>), and the HTTP server fixture keeps assertion and handler errors until teardown (<a href="https://github.com/blacklanternsecurity/bbot/pull/3614">#3614</a>).</li>
+<li>CODEOWNERS updates (<a href="https://github.com/blacklanternsecurity/bbot/pull/3664">#3664</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3682">#3682</a>) and a CLA workflow update (<a href="https://github.com/blacklanternsecurity/bbot/pull/3642">#3642</a>).</li>
+<li>Dependabot bumps across the uv, pre-commit, Docker and GitHub Actions groups, and automated docs regeneration.</li>
+</ul>
 <h3 id="310-nov-10-2026">3.1.0 - Nov 10, 2026</h3>
 <ul>
 <li><a href="https://github.com/blacklanternsecurity/bbot/pull/3584">https://github.com/blacklanternsecurity/bbot/pull/3584</a></li>
@@ -1616,7 +1748,7 @@
 <li>DeepDiff selectively replaced (<a href="https://github.com/blacklanternsecurity/bbot/pull/3340">#3340</a>), then removed entirely (<a href="https://github.com/blacklanternsecurity/bbot/pull/3604">#3604</a>).</li>
 <li>Faster <code>compute_simhash</code>, with corrected executor placements (<a href="https://github.com/blacklanternsecurity/bbot/pull/3331">#3331</a>).</li>
 </ul>
-<h4 id="security">Security</h4>
+<h4 id="security_1">Security</h4>
 <ul>
 <li>Custom module loading hardened: BBOT asks before loading each custom module folder, refuses world-writable folders and files, and refuses custom modules that reuse an existing module name. <code>config.module_dirs</code> is deprecated and ignored (<a href="https://github.com/blacklanternsecurity/bbot/pull/3593">#3593</a>).</li>
 <li>Preset <code>conditions</code> are read-only, and module <code>version</code> and the global <code>home</code> option are validated before they reach an install command (<a href="https://github.com/blacklanternsecurity/bbot/pull/3593">#3593</a>).</li>
@@ -1652,7 +1784,7 @@
 <li>CI: pass benchmark refs through env and quote them (<a href="https://github.com/blacklanternsecurity/bbot/pull/3354">#3354</a>).</li>
 <li>nuclei 3.11.0 to 3.11.1 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3367">#3367</a>); trufflehog 3.95.9 to 3.97.0 (<a href="https://github.com/blacklanternsecurity/bbot/pull/3376">#3376</a>).</li>
 </ul>
-<h4 id="maintenance">Maintenance</h4>
+<h4 id="maintenance_1">Maintenance</h4>
 <ul>
 <li>Dependabot bumps across the uv and github-actions groups: xxhash 4.0.0, ruff 0.16.2, pre-commit 4.6.2, fastapi 0.141.1, uvicorn 0.52.1, lxml 6.1.1, pip 26.2.1, packaging 26.3, tldextract 5.3.2, websockets 16.1.1, mmh3 5.2.1, orjson 3.11.9, regex 2026.7.19, cachetools 7.1.7, pytest-env 1.7.0, pytest-httpserver 1.1.5, actions/setup-python 7.</li>
 </ul>
@@ -1660,7 +1792,7 @@
 <ul>
 <li><a href="https://github.com/blacklanternsecurity/bbot/pull/3271">https://github.com/blacklanternsecurity/bbot/pull/3271</a></li>
 </ul>
-<h4 id="fixes">Fixes</h4>
+<h4 id="fixes_1">Fixes</h4>
 <ul>
 <li>Restore cloudcheck tag propagation to URL / OPEN_TCP_PORT children (<a href="https://github.com/blacklanternsecurity/bbot/pull/3309">#3309</a>). <code>_minimize()</code> was wiping <code>_resolved_hosts</code> on parent events, starving <code>dnsresolve</code> when child events reached it. Cloud tags never made it past the DNS_NAME.</li>
 <li>Fix <code>virtualhost.finish()</code> crash when the baseline request returned <code>None</code> (<a href="https://github.com/blacklanternsecurity/bbot/pull/3273">#3273</a>).</li>
@@ -1771,7 +1903,7 @@
 <ul>
 <li>Broad memory and CPU pass: bounded (LRU) DNS caches, HTTP response bodies stripped after processing, repeated strings interned, and reduced event-loop saturation and allocation pressure - meaningfully lower memory footprint on large scans (<a href="https://github.com/blacklanternsecurity/bbot/pull/2953">#2953</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3085">#3085</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3088">#3088</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3003">#3003</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3002">#3002</a>).</li>
 </ul>
-<h4 id="security_1">Security</h4>
+<h4 id="security_2">Security</h4>
 <ul>
 <li>Hardened pickle handling in webbrute_shortnames plus additional input-validation patches (<a href="https://github.com/blacklanternsecurity/bbot/pull/3200">#3200</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3196">#3196</a>, <a href="https://github.com/blacklanternsecurity/bbot/pull/3201">#3201</a>).</li>
 </ul>
@@ -1925,7 +2057,7 @@
 <div class="md-dialog__inner md-typeset"></div>
 </div>
 <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "content.tooltips", "navigation.tabs", "navigation.sections", "navigation.expand", "toc.integrate"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "Stable", "provider": "mike"}}</script>
-<script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+<script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
 <script src="../javascripts/tablesort.js"></script>
 <script src="../javascripts/tablesort.min.js"></script>
 <script src="../javascripts/vega@5.js"></script>

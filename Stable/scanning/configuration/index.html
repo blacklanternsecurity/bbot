@@ -11,7 +11,7 @@
 <link href="../advanced/" rel="prev"/>
 <link href="../scan_sanity/" rel="next"/>
 <link href="../../favicon.png" rel="icon"/>
-<meta content="mkdocs-1.6.1, mkdocs-material-9.8.0" name="generator"/>
+<meta content="mkdocs-1.6.1, mkdocs-material-9.8.2" name="generator"/>
 <title>Configuration - BBOT Docs</title>
 <link href="../../assets/stylesheets/main.57a0d79d.min.css" rel="stylesheet"/>
 <link href="../../assets/stylesheets/palette.fb2fffe2.min.css" rel="stylesheet"/>
@@ -20,7 +20,7 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="../../assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="../../assets/stylesheets/extra-style.t68fatsm.min.css" rel="stylesheet"/></head>
+<link href="../../assets/stylesheets/extra-style.l7eq1_jw.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
@@ -1294,7 +1294,7 @@ Is the same as:
 <span style="color: #8B949E; font-style: italic"># Reject URLs whose path repeats the same path parameter this many times (e.g. a session id appended on every redirect)</span>
 <span style="color: #7EE787">url_max_path_param_repeats</span><span style="color: #E6EDF3">:</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">10</span>
 
-<span style="color: #8B949E; font-style: italic"># Drop open ports and URLs on CDN/WAF hosts unless the port is allowed or was explicitly targeted</span>
+<span style="color: #8B949E; font-style: italic"># Drop open ports and URLs on CDN/WAF hosts and catch-all hosts unless the port is allowed or was explicitly targeted</span>
 <span style="color: #8B949E; font-style: italic"># CDN edges answer on many ports (e.g. Cloudflare's 2052-2096, 8080, 8443) that rarely lead anywhere useful</span>
 <span style="color: #7EE787">cdn_port_filter</span><span style="color: #E6EDF3">:</span>
 <span style="color: #6E7681">  </span><span style="color: #7EE787">enabled</span><span style="color: #E6EDF3">:</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">true</span>
@@ -1302,10 +1302,16 @@ Is the same as:
 <span style="color: #6E7681">  </span><span style="color: #7EE787">tags</span><span style="color: #E6EDF3">:</span>
 <span style="color: #6E7681">    </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">cdn</span>
 <span style="color: #6E7681">    </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">waf</span>
-<span style="color: #6E7681">  </span><span style="color: #8B949E; font-style: italic"># ports that are still allowed on CDN/WAF hosts</span>
+<span style="color: #6E7681">  </span><span style="color: #8B949E; font-style: italic"># ports that are still allowed on CDN/WAF and catch-all hosts</span>
 <span style="color: #6E7681">  </span><span style="color: #7EE787">allowed_ports</span><span style="color: #E6EDF3">:</span>
 <span style="color: #6E7681">    </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">80</span>
 <span style="color: #6E7681">    </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">443</span>
+<span style="color: #6E7681">  </span><span style="color: #8B949E; font-style: italic"># a host that a passive port source lists with more open ports than this accepts connections on any port (e.g. a load balancer or tarpit), so it's treated as catch-all (0 = off)</span>
+<span style="color: #6E7681">  </span><span style="color: #7EE787">max_ports</span><span style="color: #E6EDF3">:</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">100</span>
+
+<span style="color: #8B949E; font-style: italic"># Let active modules scan hosts that resolve to loopback (127.0.0.0/8, ::1, 0.0.0.0), i.e. the machine BBOT runs on</span>
+<span style="color: #8B949E; font-style: italic"># Loopback addresses in the target are always allowed</span>
+<span style="color: #7EE787">allow_loopback</span><span style="color: #E6EDF3">:</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">false</span>
 
 <span style="color: #8B949E; font-style: italic"># Completely ignore URLs with these extensions</span>
 <span style="color: #7EE787">url_extension_blacklist</span><span style="color: #E6EDF3">:</span>
@@ -1436,6 +1442,9 @@ Is the same as:
 <span style="color: #6E7681">  </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">__utmc</span>
 <span style="color: #6E7681">  </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">__utmz</span>
 <span style="color: #6E7681">  </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">_hjid</span>
+<span style="color: #6E7681">  </span><span style="color: #8B949E; font-style: italic"># ServiceNow cache busters</span>
+<span style="color: #6E7681">  </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">sysparm_use_cache_buster</span>
+<span style="color: #6E7681">  </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">uxpcb</span>
 
 <span style="color: #7EE787">parameter_blacklist_prefixes</span><span style="color: #E6EDF3">:</span>
 <span style="color: #6E7681">  </span><span style="color: #E6EDF3">-</span><span style="color: #6E7681"> </span><span style="color: #A5D6FF">TS01</span>
@@ -1685,8 +1694,14 @@ Is the same as:
 <tr>
 <td>modules.gitlab_onprem.api_key</td>
 <td>str | list[str]</td>
-<td>GitLab access token (for self-hosted instances only)</td>
+<td>GitLab access token. Only sent to the hosts in api_key_hosts</td>
 <td></td>
+</tr>
+<tr>
+<td>modules.gitlab_onprem.api_key_hosts</td>
+<td>str | list[str]</td>
+<td>The self-hosted GitLab hosts the access token is for (hostnames, IPs or CIDRs). It is never sent to any other host</td>
+<td>[]</td>
 </tr>
 <tr>
 <td>modules.gowitness.chrome_path</td>
@@ -1889,8 +1904,8 @@ Is the same as:
 <tr>
 <td>modules.lightfuzz.max_baseline_generations</td>
 <td>int</td>
-<td>Stop emitting baseline responses once a parameter is this many lightfuzz generations deep, bounding excavate feedback loops.</td>
-<td>10</td>
+<td>Stop emitting baseline responses once a parameter is this many lightfuzz generations deep. The default, 2, allows for a page lightfuzz fetched before the spider did, while a page echoing a probe's parameters into its links feeds it only two levels. Raise it to follow multi-step forms further.</td>
+<td>2</td>
 </tr>
 <tr>
 <td>modules.lightfuzz.try_get_as_post</td>
@@ -2745,24 +2760,6 @@ Is the same as:
 <td></td>
 </tr>
 <tr>
-<td>modules.gitdumper.fuzz_tags</td>
-<td>bool</td>
-<td>Fuzz for common git tag names (v0.0.1, 0.0.2, etc.) up to the max_semanic_version</td>
-<td>False</td>
-</tr>
-<tr>
-<td>modules.gitdumper.max_semanic_version</td>
-<td>int</td>
-<td><code>Maximum version number to fuzz for (default &lt; v10.10.10)</code></td>
-<td>10</td>
-</tr>
-<tr>
-<td>modules.gitdumper.output_folder</td>
-<td>str</td>
-<td>Folder to download repositories to. If not specified, downloaded repositories will be deleted when the scan completes, to minimize disk usage.</td>
-<td></td>
-</tr>
-<tr>
 <td>modules.github_codesearch.api_key</td>
 <td>str | list[str]</td>
 <td>Github token</td>
@@ -2867,7 +2864,7 @@ Is the same as:
 <tr>
 <td>modules.otilabs.api_key</td>
 <td>str | list[str]</td>
-<td>RapidAPI key subscribed to the OTI Labs Domain Intelligence API</td>
+<td>OTI Labs key (oti_..., free at https://oti-labs.com/free-api-key) or a RapidAPI key subscribed to the OTI Labs Domain Intelligence API</td>
 <td></td>
 </tr>
 <tr>
@@ -2988,13 +2985,19 @@ Is the same as:
 <td>modules.trajan.version</td>
 <td>VersionStr</td>
 <td>Trajan version to download and use</td>
-<td>1.0.0</td>
+<td>1.0.2</td>
 </tr>
 <tr>
 <td>modules.trickest.api_key</td>
 <td>str | list[str]</td>
 <td>Trickest API key</td>
 <td></td>
+</tr>
+<tr>
+<td>modules.trufflehog.collapse_duplicates</td>
+<td>bool</td>
+<td>Report each secret found in HTTP responses once per host, rather than once for every page it appears on</td>
+<td>True</td>
 </tr>
 <tr>
 <td>modules.trufflehog.concurrency</td>
@@ -3017,14 +3020,20 @@ Is the same as:
 <tr>
 <td>modules.trufflehog.only_verified</td>
 <td>bool</td>
-<td>Only report credentials that have been verified</td>
+<td>Only report credentials that have been verified. Ignored when verify is off</td>
+<td>True</td>
+</tr>
+<tr>
+<td>modules.trufflehog.verify</td>
+<td>bool</td>
+<td>Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog checks no credential and every credential is reported as possible</td>
 <td>True</td>
 </tr>
 <tr>
 <td>modules.trufflehog.version</td>
 <td>VersionStr</td>
 <td>trufflehog version</td>
-<td>3.99.8</td>
+<td>3.100.1</td>
 </tr>
 <tr>
 <td>modules.urlscan.urls</td>
@@ -3543,6 +3552,12 @@ Is the same as:
 <td></td>
 </tr>
 <tr>
+<td>modules.dnsresolve.loopback_finding</td>
+<td>bool</td>
+<td>Report in-scope hosts that resolve to loopback, which active modules skip</td>
+<td>True</td>
+</tr>
+<tr>
 <td>modules.excavate.custom_yara_rules</td>
 <td>str</td>
 <td>Include custom Yara rules</td>
@@ -3617,7 +3632,7 @@ Is the same as:
 <div class="md-dialog__inner md-typeset"></div>
 </div>
 <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["content.code.copy", "content.tooltips", "navigation.tabs", "navigation.sections", "navigation.expand", "toc.integrate"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"default": "Stable", "provider": "mike"}}</script>
-<script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+<script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
 <script src="../../javascripts/tablesort.js"></script>
 <script src="../../javascripts/tablesort.min.js"></script>
 <script src="../../javascripts/vega@5.js"></script>
