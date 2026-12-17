@@ -149,7 +149,7 @@ Some domains have DNS records pointing to loopback, e.g. `localhost.evilcorp.com
 
 Each in-scope name like this is also reported as an `INFO` finding. A filter that trusts the target's domain, for example one meant to stop SSRF, would let the name through to the server's own loopback.
 
-Loopback addresses you explicitly target are always scanned, along with any hosts that resolve to them. For example, `-t evilcorp.com 127.0.0.1` scans `localhost.evilcorp.com`.
+Loopback addresses you explicitly target are always scanned, along with any hosts that resolve to them. For example, `-t evilcorp.com 127.0.0.1` scans `localhost.evilcorp.com`. `localhost` itself is a name that resolves to loopback, so to scan a service on your own machine, target its address (`-t 127.0.0.1:8080`) or pass `--allow-loopback`.
 
 To scan every host that resolves to loopback:
 

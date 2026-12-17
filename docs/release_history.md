@@ -1,4 +1,4 @@
-### 3.1.1 - Dec 16, 2026
+### 3.1.1 - Dec 17, 2026
 - [https://github.com/blacklanternsecurity/bbot/pull/3734](https://github.com/blacklanternsecurity/bbot/pull/3734)
 
 !!! warning "Check your setup before upgrading"
