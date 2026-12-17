@@ -121,7 +121,7 @@ class Interactsh:
             [INFO] Registering with interact.sh server: oast.me
             [INFO] Successfully registered to interactsh server oast.me with correlation_id rg99x2f860h5466ou3so [rg99x2f860h5466ou3so86i07n1m3013k.oast.me]
         """
-        rsa = RSA.generate(1024)
+        rsa = RSA.generate(2048)
 
         self.public_key = rsa.publickey().exportKey()
         self.private_key = rsa.exportKey()
@@ -256,11 +256,15 @@ class Interactsh:
             headers["Authorization"] = self.token
 
         try:
+            # The poll URL carries the session secret. raise_error=True makes a failed
+            # request raise instead of being logged by the web helper with its full URL;
+            # the error text has no URL, so nothing logged from here includes the secret.
             r = await self.parent_helper.request(
                 f"https://{self.server}/poll?id={self.correlation_id}&secret={self.secret}",
                 headers=headers,
                 timeout=15,
                 ssl_verify=self.parent_helper.web.ssl_verify_infrastructure,
+                raise_error=True,
             )
             if r is None:
                 raise InteractshError("Error polling interact.sh: No response from server")

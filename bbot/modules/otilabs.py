@@ -15,17 +15,27 @@ class otilabs(subdomain_enum_apikey):
     class Config(BaseModuleConfig):
         api_key: str | list[str] = Field(
             "",
-            description="RapidAPI key subscribed to the OTI Labs Domain Intelligence API",
+            description="OTI Labs key (oti_..., free at https://oti-labs.com/free-api-key) or a RapidAPI key subscribed to the OTI Labs Domain Intelligence API",
             sensitive=True,
             mandatory=True,
         )
 
     base_url = "https://domain-intelligence-api.p.rapidapi.com"
     api_host = "domain-intelligence-api.p.rapidapi.com"
+    oti_base_url = "https://oti-labs.com"
 
     def prepare_api_request(self, url, kwargs):
-        kwargs["headers"]["x-rapidapi-host"] = self.api_host
-        kwargs["headers"]["x-rapidapi-key"] = self.api_key
+        # OTI Labs keys (oti_...) call the API directly; any other key goes through RapidAPI.
+        # Headers are reset on every attempt because the key can change when keys are cycled.
+        headers = kwargs["headers"]
+        for header in ("x-oti-key", "x-rapidapi-host", "x-rapidapi-key"):
+            headers.pop(header, None)
+        if self.api_key.startswith("oti_"):
+            url = url.replace(self.base_url, self.oti_base_url, 1)
+            headers["x-oti-key"] = self.api_key
+        else:
+            headers["x-rapidapi-host"] = self.api_host
+            headers["x-rapidapi-key"] = self.api_key
         return url, kwargs
 
     async def request_url(self, query):

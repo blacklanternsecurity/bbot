@@ -51,8 +51,8 @@ def test_module_preload_extracts_sensitive_and_mandatory_sets():
     assert preloaded["robots"]["options_sensitive"] == []
     assert preloaded["robots"]["options_mandatory"] == []
 
-    # credshed: 3 mandatory, 2 sensitive (url is mandatory but not sensitive)
-    assert sorted(preloaded["credshed"]["options_sensitive"]) == ["password", "username"]
+    # credshed: 3 mandatory, 1 sensitive (url and username are mandatory but not sensitive)
+    assert sorted(preloaded["credshed"]["options_sensitive"]) == ["password"]
     assert sorted(preloaded["credshed"]["options_mandatory"]) == ["credshed_url", "password", "username"]
 
 
@@ -96,7 +96,7 @@ def test_no_secrets_config_redacts_module_and_global_secrets():
     # module secrets removed, non-secret module fields kept (empty dicts kept
     # so the module name still appears under `modules`, matching prior behavior)
     assert redacted["modules"]["shodan_dns"] == {}
-    assert redacted["modules"]["credshed"] == {"credshed_url": "http://x"}
+    assert redacted["modules"]["credshed"] == {"username": "u", "credshed_url": "http://x"}
     assert redacted["modules"]["robots"] == {"include_sitemap": True}
     # unknown module passes through unchanged
     assert redacted["modules"]["unknown_mod"] == {"foo": "bar"}
@@ -123,7 +123,7 @@ def test_secrets_only_config_extracts_sensitive_fields():
         "web": {"http_cookies": {"session": "abc"}},
         "modules": {
             "shodan_dns": {"api_key": "shodan-secret"},
-            "credshed": {"username": "u", "password": "p"},
+            "credshed": {"password": "p"},
         },
     }
 
@@ -146,7 +146,7 @@ def test_auth_required_property_derives_from_config():
 
 
 def test_credential_connection_fields_are_sensitive():
-    """Connection URIs that can embed credentials, and auth usernames, must be sensitive
+    """Connection URIs that can embed credentials must be sensitive
     so they aren't leaked into the redacted/public config view."""
     from bbot.core.modules import MODULE_LOADER
 
@@ -156,4 +156,17 @@ def test_credential_connection_fields_are_sensitive():
     assert "url" in preloaded["elastic"]["options_sensitive"]
     assert "url" in preloaded["splunk"]["options_sensitive"]
     assert "url" in preloaded["websocket"]["options_sensitive"]
-    assert "jenkins_username" in preloaded["trajan"]["options_sensitive"]
+
+
+def test_usernames_are_not_sensitive():
+    """Usernames aren't secrets, so no module marks one sensitive. Only the password, token or key beside it is masked."""
+    from bbot.core.modules import MODULE_LOADER
+
+    MODULE_LOADER.preload()
+    sensitive_usernames = [
+        f"{module_name}.{option}"
+        for module_name, preloaded in MODULE_LOADER.preloaded().items()
+        for option in preloaded["options_sensitive"]
+        if option.endswith("username")
+    ]
+    assert sensitive_usernames == []

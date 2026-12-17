@@ -1,4 +1,5 @@
 from .base import ModuleTestBase
+from bbot.modules.base import BaseModule
 from bbot.test.worker import HTTPSERVER_URL
 
 
@@ -30,6 +31,88 @@ class TestWebReport(ModuleTestBase):
         assert """Possible Secret Found. Detector Type: [PrivateKey]""" in report_content
         assert "<h3>TECHNOLOGY</h3>" in report_content
         assert "<li>dotnetnuke</li>" in report_content
+
+
+class TestWebReport_Markdown_In_Scan_Text(ModuleTestBase):
+    """
+    Text from the scan appears in the report as written. Markdown syntax in it doesn't become links or images.
+    """
+
+    targets = [HTTPSERVER_URL]
+    modules_overrides = ["http", "excavate", "web_report"]
+    markdown_text = "[View-evidence](javascript:alert(1))![](http://img.evilcorp.com/open.png)*d*_e_`f`"
+
+    async def setup_before_prep(self, module_test):
+        # excavate reports a WSDL URL and puts the whole match in the finding's description
+        body = f"<html><body>http://wsdl.evilcorp.com/{self.markdown_text}.wsdl</body></html>"
+        module_test.set_expect_requests(respond_args={"response_data": body})
+
+    def check(self, module_test, events):
+        report_content = (module_test.scan.home / "web_report.html").read_text()
+        assert "contains a web service WSDL URL" in report_content, "The finding didn't reach the report"
+        assert self.markdown_text in report_content, "The text was changed on its way into the report"
+        for tag in ("<a ", "<img", "<em", "<code"):
+            assert tag not in report_content, f"Markdown in scan text was rendered as {tag}"
+
+
+class TestWebReport_Markdown_In_URL(ModuleTestBase):
+    """
+    A URL is shown in the report as written. Characters in its path that markdown reads as emphasis are left alone.
+    """
+
+    url_path = "/a_b_c/*d*_e_"
+    targets = [f"{HTTPSERVER_URL}{url_path}"]
+    modules_overrides = ["http", "web_report"]
+
+    async def setup_before_prep(self, module_test):
+        module_test.set_expect_requests(
+            expect_args={"uri": self.url_path}, respond_args={"response_data": "<html></html>"}
+        )
+
+    def check(self, module_test, events):
+        report_content = (module_test.scan.home / "web_report.html").read_text()
+        assert f"<strong>{HTTPSERVER_URL}{self.url_path}</strong>" in report_content
+        assert "<em" not in report_content, "Part of the URL was rendered as emphasis"
+
+
+class TestWebReport_Line_Breaks_In_Scan_Text(ModuleTestBase):
+    """
+    Text from the scan stays on one line of the report. Line breaks in it don't start a heading or end the list.
+    """
+
+    targets = [HTTPSERVER_URL]
+    modules_overrides = ["http", "web_report"]
+
+    class DummyModule(BaseModule):
+        watched_events = ["URL"]
+        _name = "dummy_module"
+
+        async def handle_event(self, event):
+            for description in ("first line\n===\r\n\r\nsecond block", "next finding"):
+                await self.emit_event(
+                    {
+                        "host": str(event.host),
+                        "url": event.url,
+                        "name": "Dummy Finding",
+                        "description": description,
+                        "severity": "LOW",
+                        "confidence": "HIGH",
+                    },
+                    "FINDING",
+                    parent=event,
+                )
+
+    async def setup_before_prep(self, module_test):
+        module_test.set_expect_requests(respond_args={"response_data": "<html></html>"})
+
+    async def setup_after_prep(self, module_test):
+        module_test.scan.modules["dummy_module"] = self.DummyModule(module_test.scan)
+
+    def check(self, module_test, events):
+        report_content = (module_test.scan.home / "web_report.html").read_text()
+        assert "<li>Severity: [LOW] Confidence: [HIGH] first line === second block</li>" in report_content
+        assert "<li>Severity: [LOW] Confidence: [HIGH] next finding</li>" in report_content
+        assert report_content.count("<h1>") == 1, "A line break in scan text started a heading"
 
 
 web_body = """

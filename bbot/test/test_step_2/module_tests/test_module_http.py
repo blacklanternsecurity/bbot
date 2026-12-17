@@ -1,3 +1,5 @@
+import re
+
 from werkzeug.wrappers import Response
 
 from .base import ModuleTestBase
@@ -63,6 +65,10 @@ class TestHTTPBase(ModuleTestBase):
         # The http module encodes host:port into the filename with a dot separator.
         saved_response = module_test.scan.home / "http_responses" / f"127.0.0.1.{HTTPSERVER_PORT}[slash]url.txt"
         assert saved_response.is_file(), "Failed to save raw http response"
+        # a visited URL's context names the URL, and the port it was reached through, as plain text
+        url_contexts = {e.discovery_context for e in events if e.type == "URL"}
+        assert f"http visited {HTTPSERVER_URL}/url and got status code 200" in url_contexts
+        assert f"http visited {HTTPSERVER_HOSTPORT} and got status code 200 at {HTTPSERVER_URL}/" in url_contexts
 
 
 class TestHTTP_404(ModuleTestBase):
@@ -136,6 +142,35 @@ class TestHTTP_URLBlacklist(ModuleTestBase):
         assert 1 == len([e for e in events if e.type == "URL" and e.url == f"{HTTPSERVER_URL}/test.txt"])
         assert not any(e for e in events if "URL" in e.type and ".svg" in e.url)
         assert not any(e for e in events if "URL" in e.type and ".woff" in e.url)
+
+
+class TestHTTP_URLTemplate(ModuleTestBase):
+    # a URL with an unfilled {placeholder} path segment is never requested, even when wayback supplies it
+    targets = ["blacklanternsecurity.com", "127.0.0.1"]
+    modules_overrides = ["http", "wayback"]
+    config_overrides = {"modules": {"wayback": {"urls": True}}}
+
+    async def setup_after_prep(self, module_test):
+        module_test.blasthttp_mock.add_response(
+            url="http://web.archive.org/cdx/search/cdx?url=blacklanternsecurity.com&matchType=domain&output=json&fl=original&collapse=original&limit=100000&filter=!statuscode:404&filter=!statuscode:301&filter=!statuscode:302&filter=!mimetype:image/.*&filter=!mimetype:text/css&filter=!mimetype:warc/revisit",
+            json=[
+                ["original"],
+                [f"{HTTPSERVER_URL}/search/%7Bsearch_term_string%7D/jobs"],
+                [f"{HTTPSERVER_URL}/jobs"],
+            ],
+        )
+        # a real root and a real page, and the same 403 for every other path
+        module_test.set_expect_requests(expect_args={"uri": "/"}, respond_args={"response_data": "home"})
+        module_test.set_expect_requests(expect_args={"uri": "/jobs"}, respond_args={"response_data": "jobs"})
+        module_test.httpserver.expect_request(re.compile("/.+")).respond_with_data("Access Denied", status=403)
+
+    def check(self, module_test, events):
+        templates = [e for e in events if e.type == "URL_UNVERIFIED" and "search_term_string" in e.url]
+        assert len(templates) == 1, "Expected wayback to supply the template URL"
+        assert "spider-max" in templates[0].tags
+        requested = [request.path for request, _ in module_test.httpserver.log]
+        assert not any("search_term_string" in path for path in requested), requested
+        assert "/jobs" in requested, "Expected http to visit the real page"
 
 
 class TestHTTP_querystring_removed(ModuleTestBase):
