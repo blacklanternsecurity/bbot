@@ -20,7 +20,7 @@
 <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
 <link href="../../assets/_mkdocstrings.css" rel="stylesheet"/>
 <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-<link href="../../assets/stylesheets/extra-style.006cv4uu.min.css" rel="stylesheet"/></head>
+<link href="../../assets/stylesheets/extra-style.cmrh391t.min.css" rel="stylesheet"/></head>
 <body data-md-color-accent="deep-orange" data-md-color-primary="black" data-md-color-scheme="slate" dir="ltr">
 <input autocomplete="off" class="md-toggle" data-md-toggle="drawer" id="__drawer" type="checkbox"/>
 <input autocomplete="off" class="md-toggle" data-md-toggle="search" id="__search" type="checkbox"/>
@@ -1294,7 +1294,7 @@ bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>
 <span style="color: #8B949E; font-style: italic"># 3.1.1</span>
 bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>evilcorp.com<span style="color: #6E7681"> </span>-c<span style="color: #6E7681"> </span>web.spider_distance<span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #A5D6FF">1</span><span style="color: #6E7681"> </span>web.spider_depth<span style="color: #FF7B72; font-weight: bold">=</span><span style="color: #A5D6FF">2</span>
 </code></pre></div>
-<p>This covers every option that takes a list, including <code>-t</code>, <code>-s</code>, <code>-b</code>, <code>-p</code>, <code>-c</code>, <code>-m</code>, <code>-em</code>, <code>-f</code>, <code>-rf</code>, <code>-ef</code>, <code>-om</code>, <code>-eom</code>, <code>-H</code>, and <code>-C</code>. The short and long forms are the same option, so <code>-m httpx --modules robots</code> is an error too.</p>
+<p>This covers every option that takes a list, including <code>-t</code>, <code>-s</code>, <code>-b</code>, <code>-p</code>, <code>-c</code>, <code>-m</code>, <code>-em</code>, <code>-f</code>, <code>-rf</code>, <code>-ef</code>, <code>-om</code>, <code>-eom</code>, <code>-H</code>, and <code>-C</code>. The short and long forms are the same option, so <code>-m http --modules robots</code> is an error too.</p>
 <hr/>
 <h2 id="cdnwaf-port-filtering">CDN/WAF Port Filtering</h2>
 <p>CDN/WAF port filtering moved out of the <code>portfilter</code> module and into the core, and it's now on by default.</p>
@@ -1343,6 +1343,7 @@ bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>
 <span style="color: #8B949E; font-style: italic"># or scan every host that resolves to loopback</span>
 bbot<span style="color: #6E7681"> </span>-t<span style="color: #6E7681"> </span>dev.evilcorp.com<span style="color: #6E7681"> </span>--allow-loopback
 </code></pre></div>
+<p><code>localhost</code> is one of these names. <code>bbot -t localhost:8080</code> is skipped by active modules until you add <code>--allow-loopback</code> or target <code>127.0.0.1:8080</code> instead.</p>
 <p>In a config or preset, the flag is <code>allow_loopback: true</code>. See <a href="../../scanning/tips_and_tricks/#hosts-that-resolve-to-loopback">Hosts That Resolve to Loopback</a> for details.</p>
 <hr/>
 <h2 id="modules">Modules</h2>
