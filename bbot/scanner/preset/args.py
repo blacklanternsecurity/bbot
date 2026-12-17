@@ -45,6 +45,23 @@ def parse_dotted_cli(entries, index=None):
 log = logging.getLogger("bbot.presets.args")
 
 
+class _StoreRejectingRepeatedLists(argparse.Action):
+    """
+    argparse's default store action, except that giving a list option more than once is an error.
+
+    Every value for a list option goes after a single flag (`-c a=1 b=2`), so a second occurrence would otherwise
+    replace the first one without any warning.
+    """
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        # argparse seeds each dest with the default object itself, so anything else means the option already ran
+        if self.nargs in ("+", "*") and getattr(namespace, self.dest, self.default) is not self.default:
+            raise BBOTArgumentError(
+                f"{option_string} was given more than once. Put all of its values after a single {option_string}."
+            )
+        setattr(namespace, self.dest, values)
+
+
 class BBOTArgs:
     scan_examples = [
         (
@@ -179,6 +196,8 @@ class BBOTArgs:
             os.environ["NO_COLOR"] = "1"
         if self.parsed.allow_cdn_ports:
             args_preset.core.merge_custom({"cdn_port_filter": {"enabled": False}})
+        if self.parsed.allow_loopback:
+            args_preset.core.merge_custom({"allow_loopback": True})
         if self.parsed.exclude_cdn:
             log.warning("--exclude-cdn is deprecated and does nothing; CDN/WAF ports are now filtered by default")
 
@@ -253,6 +272,8 @@ class BBOTArgs:
             }
         )
         p = argparse.ArgumentParser(*args, **kwargs)
+        # applies to every option without an explicit action, so new list options get the check too
+        p.register("action", None, _StoreRejectingRepeatedLists)
 
         target = p.add_argument_group(title="Target")
         target.add_argument("-t", "--targets", nargs="+", default=[], help="Target scope", metavar="TARGET")
@@ -268,6 +289,11 @@ class BBOTArgs:
             "--strict-scope",
             action="store_true",
             help="Don't consider subdomains of target to be in-scope - exact matches only",
+        )
+        target.add_argument(
+            "--allow-loopback",
+            action="store_true",
+            help="Scan hosts that resolve to loopback, i.e. this machine (by default only targeted loopback addresses are scanned)",
         )
         presets = p.add_argument_group(title="Presets")
         presets.add_argument(
@@ -402,7 +428,7 @@ class BBOTArgs:
         output.add_argument(
             "--allow-cdn-ports",
             action="store_true",
-            help="Don't filter out open ports on CDNs/WAFs (by default only 80,443 are kept)",
+            help="Don't filter out open ports on CDNs/WAFs, or on hosts that passive port sources list with every port open (by default only 80,443 are kept)",
         )
         # deprecated: CDN/WAF port filtering is now the default
         output.add_argument("--exclude-cdn", "-ec", action="store_true", help=argparse.SUPPRESS)

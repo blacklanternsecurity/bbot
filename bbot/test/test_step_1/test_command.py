@@ -148,3 +148,69 @@ async def test_command(bbot_scanner):
             assert str(scan1.helpers.tools_dir) in path_parts
 
     await scan1._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_command_logging_redacts_secrets(bbot_scanner, caplog):
+    """Command lines BBOT logs never contain the values of sensitive config fields, unless redact_secrets is off."""
+    global_secret = "SECRET-INTERACTSH-1234"
+    module_secret = "SECRET-TRAJAN-5678"
+    failing = ["sh", "-c", "echo oops >&2; exit 1", "sh"]
+
+    scan = bbot_scanner(
+        config={"interactsh_token": global_secret, "modules": {"trajan": {"github_token": module_secret}}}
+    )
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+
+    # every command is logged as "run: ..." under -v / -d
+    await scan.helpers.run(["echo", f"--token={global_secret}", module_secret])
+    # a failing command with stderr is logged as a warning at the default level, by both run() and run_live()
+    await scan.helpers.run(failing + [f"--token={global_secret}", module_secret])
+    async for _ in scan.helpers.run_live(failing + [f"--token={global_secret}", module_secret]):
+        pass
+
+    assert "run: " in caplog.text
+    assert "Stderr for run(" in caplog.text
+    assert "Stderr for run_live(" in caplog.text
+    # the rest of each command is still logged
+    assert "--token=" in caplog.text
+    assert global_secret not in caplog.text
+    assert module_secret not in caplog.text
+    await scan._cleanup()
+
+    # with redaction turned off, the command is logged as-is
+    caplog.clear()
+    scan = bbot_scanner(config={"redact_secrets": False, "interactsh_token": global_secret})
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+    await scan.helpers.run(failing + [f"--token={global_secret}"])
+    assert f"--token={global_secret}" in caplog.text
+    await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_command_logging_keeps_usernames(bbot_scanner, caplog):
+    """Usernames aren't secrets: a logged command keeps a configured username, and a default one like mysql's root,
+    while the password beside it is masked."""
+    password = "SECRET-JENKINS-PASS-1234"
+    scan = bbot_scanner(config={"modules": {"trajan": {"jenkins_username": "jenkins", "jenkins_password": password}}})
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+    await scan.helpers.run(["echo", "trajan", "jenkins", "scan", "/root/.bbot", password])
+    assert "trajan jenkins scan /root/.bbot [REDACTED]" in caplog.text
+    await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_command_logging_keeps_default_values(bbot_scanner, caplog):
+    """A sensitive field's default is public, so a logged command keeps it. Only a value the user configured is masked,
+    even when another field still defaults to the value it replaced."""
+    password = "SECRET-NEO4J-PASS-1234"
+    scan = bbot_scanner(config={"modules": {"neo4j": {"password": password}}})
+    await scan._prep()
+    caplog.set_level(logging.DEBUG, logger="bbot")
+    # neo4j's uri keeps its default, and so do the elastic, mysql and postgres passwords
+    await scan.helpers.run(["echo", "bolt://localhost:7687", "bbotislife", password])
+    assert "bolt://localhost:7687 bbotislife [REDACTED]" in caplog.text
+    await scan._cleanup()

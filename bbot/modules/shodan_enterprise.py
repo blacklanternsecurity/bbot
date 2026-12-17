@@ -214,9 +214,16 @@ class shodan_enterprise(BaseModule):
 
         # TECHNOLOGY has no port, so emit each one once, from the first banner that reports it
         emitted_technologies = set()
-        for data in host.get("data") or []:
+        banners = host.get("data") or []
+        # an IP listing more TCP ports than cdn_port_filter.max_ports keeps only the allowed ones
+        tcp_ports = set(
+            self.scan.filter_catch_all_ports(
+                ip, [data["port"] for data in banners if data.get("transport") == "tcp" and "port" in data]
+            )
+        )
+        for data in banners:
             # the port event is the parent of everything found in that banner
-            port_event = await self._emit_ports(ip, data, event)
+            port_event = await self._emit_ports(ip, data, event, tcp_ports)
             parent = port_event or event
             await self._emit_technologies(ip, data, parent, emitted_technologies)
             await self._emit_findings(ip, data, parent)
@@ -274,9 +281,11 @@ class shodan_enterprise(BaseModule):
             component_tags.append("web-technology")
             await self._emit_technology(ip, technology, data, event, component_tags, emitted)
 
-    async def _emit_ports(self, ip, data, event):
+    async def _emit_ports(self, ip, data, event, tcp_ports):
         """Emit the banner's open port and return it."""
         if "port" not in data or "transport" not in data:
+            return None
+        if data["transport"] == "tcp" and data["port"] not in tcp_ports:
             return None
 
         transport = data["transport"]
