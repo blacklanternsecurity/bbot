@@ -138,6 +138,9 @@ class DepsInstaller:
 
         self.data_dir = self.parent_helper.cache_dir / "depsinstaller"
         self.parent_helper.mkdir(self.data_dir)
+        # ansible's working files are for this user only
+        with suppress(OSError):
+            self.data_dir.chmod(0o700)
         self.setup_status_cache = self.data_dir / "setup_status.json"
         self._setup_status_stamp = None
         self.command_status = self.data_dir / "command_status"

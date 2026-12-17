@@ -228,9 +228,9 @@ class http(BaseModule):
                 return True
 
         tags = [f"status-{status_code}"]
-        url_context = "{module} visited {event.parent.data} and got status code {event.http_status}"
+        url_context = "{module} visited {event.parent.pretty_string} and got status code {event.http_status}"
         if parent_event.type == "OPEN_TCP_PORT":
-            url_context += " at {event.data}"
+            url_context += " at {event.pretty_string}"
 
         url_event = self.make_event(url, "URL", parent_event, tags=tags, context=url_context)
         if url_event:

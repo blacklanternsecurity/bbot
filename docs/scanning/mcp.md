@@ -39,16 +39,16 @@ Each tool is defined by one file in `bbot/mcp/capabilities/`. That file **is a B
 | baddns_heavy           | active        | normal   | 4         | Audit hostnames exhaustively for DNS misconfiguration and takeover, reporting everything including low-confidence guesses.        |
 | badsecrets             | active        | normal   | 2         | Find known or weak cryptographic secrets in a web application - signed cookies, viewstates, JWTs and framework keys.              |
 | dotnet_audit           | active        | invasive | 7         | Audit an IIS/.NET application for known framework vulnerabilities - Telerik, DotNetNuke, AjaxPro, exposed binaries and weak keys. |
-| find_exposed_git       | mixed         | normal   | 4         | Find a web server leaking its .git directory, reconstruct the source from it, and scan that source for credentials.               |
-| find_leaked_secrets    | mixed         | normal   | 8         | Find an organization's public repositories, clone them, and scan their full commit history for leaked credentials.                |
-| find_mobile_apps       | mixed         | normal   | 5         | Find an organization's published Android apps, download them, decompile them, and scan the source for credentials.                |
+| find_exposed_git       | active        | normal   | 2         | Find a web server leaking its .git directory.                                                                                     |
+| find_leaked_secrets    | mixed         | invasive | 8         | Find an organization's public repositories, clone them, and scan their full commit history for leaked credentials.                |
+| find_mobile_apps       | mixed         | invasive | 5         | Find an organization's published Android apps, download them, decompile them, and scan the source for credentials.                |
 | find_public_repos      | mixed         | normal   | 7         | Find an organization's public code repositories and audit their CI/CD configuration, without cloning anything.                    |
 | find_subdomains_deep   | mixed         | loud     | 46        | Find an organization's subdomains exhaustively, adding recursive DNS brute-force and mutations.                                   |
 | find_subdomains_fast   | mixed         | loud     | 44        | Find an organization's subdomains from third-party data, without brute-forcing DNS.                                               |
 | iis_shortnames_detect  | active        | loud     | 2         | Check whether an IIS server leaks 8.3 short filenames, without extracting any.                                                    |
 | iis_shortnames_exploit | active        | loud     | 2         | Exploit IIS 8.3 shortname disclosure to recover the truncated filenames and directories a server is hiding.                       |
 | iis_shortnames_solve   | active        | loud     | 3         | Exploit IIS 8.3 shortname disclosure and brute-force the recovered fragments back into real, fetchable filenames.                 |
-| js_audit               | mixed         | normal   | 7         | Hunt for leaked credentials and vulnerable libraries in a site's client-side JavaScript.                                          |
+| js_audit               | mixed         | invasive | 7         | Hunt for leaked credentials and vulnerable libraries in a site's client-side JavaScript.                                          |
 | lightfuzz              | active        | invasive | 6         | Fuzz a web application's parameters for injection flaws - SQLi, XSS, command injection, path traversal, SSTI, SSRF.               |
 | lightfuzz_deep         | mixed         | invasive | 11        | Fuzz a web application exhaustively - brute-forces hidden parameters and replays archived URLs, then fuzzes everything found.     |
 | paramminer             | active        | loud     | 6         | Brute-force a web endpoint for hidden GET parameters, headers and cookies it accepts but never advertises.                        |

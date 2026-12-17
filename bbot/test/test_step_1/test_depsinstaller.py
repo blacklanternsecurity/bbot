@@ -34,6 +34,26 @@ async def test_depsinstaller(monkeypatch, bbot_scanner):
 
 
 @pytest.mark.asyncio
+async def test_depsinstaller_data_dir_is_private(bbot_scanner):
+    """
+    Only its owner can enter the installer's data folder. A folder left open by an earlier version is closed
+    the next time the installer starts.
+    """
+    from bbot.core.helpers.depsinstaller import DepsInstaller
+
+    scan = bbot_scanner("127.0.0.1")
+    await scan._prep()
+    data_dir = scan.helpers.depsinstaller.data_dir
+    assert data_dir.stat().st_mode & 0o777 == 0o700
+
+    data_dir.chmod(0o775)
+    DepsInstaller(scan.helpers)
+    assert data_dir.stat().st_mode & 0o777 == 0o700
+
+    await scan._cleanup()
+
+
+@pytest.mark.asyncio
 async def test_depsinstaller_pip_deps_satisfied(bbot_scanner):
     scan = bbot_scanner("127.0.0.1")
     await scan._prep()

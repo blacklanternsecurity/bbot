@@ -38,6 +38,7 @@ class GitLabBaseModule(BaseModule):
         for project in await self.gitlab_json_request(projects_url):
             project_url = project.get("web_url", "")
             if project_url:
+                project_url = self.instance_url(event, self.helpers.urlparse(project_url).path)
                 code_event = self.make_event({"url": project_url}, "CODE_REPOSITORY", tags="git", parent=event)
                 await self.emit_event(
                     code_event,
@@ -71,7 +72,7 @@ class GitLabBaseModule(BaseModule):
         if not (namespace_name and namespace_url and namespace_path):
             return
 
-        namespace_url = self.helpers.parse_url(namespace_url)._replace(path=f"/{namespace_path}").geturl()
+        namespace_url = self.instance_url(event, f"/{namespace_path}")
 
         social_event = self.make_event(
             {
@@ -95,3 +96,13 @@ class GitLabBaseModule(BaseModule):
         if not base_url:
             base_url = f"https://{event.host}"
         return self.helpers.urlparse(base_url)._replace(path="/").geturl()
+
+    def instance_url(self, event, path):
+        """
+        The URL of `path` on the GitLab instance that `event` belongs to.
+
+        An instance only speaks for itself, so what it reports is placed on the address it was queried at,
+        never on a host named in its response.
+        """
+        instance = self.helpers.urlparse(self.get_base_url(event))
+        return f"{instance.scheme}://{instance.netloc}/{path.lstrip('/')}"

@@ -1,3 +1,4 @@
+import os
 import json
 from functools import partial
 from bbot.modules.base import BaseModule
@@ -7,7 +8,8 @@ from bbot.core.config.models import BaseModuleConfig, Field, VersionStr
 class trufflehog(BaseModule):
     watched_events = ["CODE_REPOSITORY", "FILESYSTEM", "HTTP_RESPONSE", "RAW_TEXT"]
     produced_events = ["FINDING"]
-    flags = ["safe", "passive", "code-enum"]
+    # invasive because verification can log in with a found credential
+    flags = ["invasive", "passive", "code-enum"]
     meta = {
         "description": "TruffleHog is a tool for finding credentials",
         "created_date": "2024-03-12",
@@ -15,9 +17,15 @@ class trufflehog(BaseModule):
     }
 
     class Config(BaseModuleConfig):
-        version: VersionStr = Field("3.99.8", description="trufflehog version")
+        version: VersionStr = Field("3.100.1", description="trufflehog version")
         config: str = Field("", description="File path or URL to YAML trufflehog config")
-        only_verified: bool = Field(True, description="Only report credentials that have been verified")
+        only_verified: bool = Field(
+            True, description="Only report credentials that have been verified. Ignored when verify is off"
+        )
+        verify: bool = Field(
+            True,
+            description="Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog checks no credential and every credential is reported as possible",
+        )
         concurrency: int = Field(8, description="Number of concurrent workers")
         collapse_duplicates: bool = Field(
             True,
@@ -51,10 +59,13 @@ class trufflehog(BaseModule):
 
     async def setup(self):
         self.verified = self.config.get("only_verified", True)
+        self.verify = self.config.get("verify", True)
+        if self.verified and not self.verify:
+            # with nothing verified, only_verified would hide every result
+            self.warning("only_verified is ignored because verify is off: every credential is reported as possible")
+            self.verified = False
         self.concurrency = self.config.get("concurrency", 8)
         self.collapse_duplicates = self.config.get("collapse_duplicates", True)
-        # (host, detector, secret, verified) for every HTTP response secret already reported
-        self.reported_secrets = set()
 
         self.deleted_forks = self.config.get("deleted_forks", False)
         self.github_token = ""
@@ -65,6 +76,9 @@ class trufflehog(BaseModule):
             for module_name in ("github", "github_codesearch", "github_org", "git_clone"):
                 module_config = self.scan.config.get("modules", {}).get(module_name, {})
                 api_key = module_config.get("api_key", "")
+                # the other module may hold a list of keys; trufflehog takes one
+                if isinstance(api_key, list):
+                    api_key = next((k for k in api_key if k), "")
                 if api_key:
                     self.github_token = api_key
                     break
@@ -88,6 +102,15 @@ class trufflehog(BaseModule):
             if "unarchived-folder" in event.tags:
                 return False, "Not accepting unarchived-folder events"
         return True
+
+    def _outgoing_dedup_hash(self, event):
+        # a secret repeated across a host's pages is one finding, so the page URL is left out.
+        # only HTTP responses collapse; a repo, file or document is its own leak
+        if self.collapse_duplicates and event.parent.type == "HTTP_RESPONSE":
+            return hash(
+                (self.name, event.host, event.data["name"], event.data["confidence"], event.data["description"])
+            )
+        return super()._outgoing_dedup_hash(event)
 
     async def handle_event(self, event):
         description = ""
@@ -125,14 +148,6 @@ class trufflehog(BaseModule):
             verified,
             source_metadata,
         ) in self.execute_trufflehog(module, path=path, stdin_data=stdin_data):
-            # only HTTP responses collapse per host; a repo, file or document is its own leak
-            if self.collapse_duplicates and event.type == "HTTP_RESPONSE":
-                # the decoder is left out: the same secret found plain and HTML-encoded is still one secret
-                secret_key = (host, detector_name, raw_result, rawv2_result, verified)
-                if secret_key in self.reported_secrets:
-                    self.debug(f"Already reported {detector_name} secret on {host}: {raw_result}")
-                    continue
-                self.reported_secrets.add(secret_key)
             verified_str = "Verified" if verified else "Possible"
             confidence = "CONFIRMED" if verified else "MEDIUM"
             data = {
@@ -171,9 +186,12 @@ class trufflehog(BaseModule):
         ]
         if self.verified:
             command.append("--only-verified")
+        if not self.verify:
+            command.append("--no-verification")
         if self.config_file:
             command.append("--config=" + str(self.config_file))
         command.append("--concurrency=" + str(self.concurrency))
+        run_kwargs = {}
         if module == "git":
             command.append("git")
             command.append("file://" + path)
@@ -193,9 +211,9 @@ class trufflehog(BaseModule):
             command.append("--repo=" + path)
             command.append("--object-discovery")
             command.append("--delete-cached-data")
-            command.append("--token=" + self.github_token)
+            # in the environment, other local users can't read the token as they can a command line
+            run_kwargs["env"] = {**os.environ, "GITHUB_TOKEN": self.github_token}
 
-        run_kwargs = {}
         if stdin_data is not None:
             run_kwargs["input"] = stdin_data
 

@@ -21,8 +21,6 @@ class git_clone(github):
             description="Folder to clone repositories to. If not specified, cloned repositories will be deleted when the scan completes, to minimize disk usage.",
         )
 
-    deps_apt = ["git"]
-
     scope_distance_modifier = 2
 
     async def setup(self):
@@ -50,6 +48,9 @@ class git_clone(github):
     async def clone_git_repository(self, repository_url):
         owner = repository_url.split("/")[-2]
         folder = self.output_dir / owner
+        if not folder.resolve().is_relative_to(self.output_dir.resolve()):
+            self.warning(f"Skipping {repository_url}: its clone folder is outside {self.output_dir}")
+            return
         self.helpers.mkdir(folder)
 
         safe_flags = [
