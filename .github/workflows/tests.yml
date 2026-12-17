@@ -52,6 +52,69 @@ jobs:
       github-token: true
       artifacts: pytest_debug.log
 
+  # The shared python-tests workflow runs on Linux only. macOS gets the unit tests and a
+  # dependency install on Apple Silicon and Intel, with the newest Python that has wheels for
+  # every dependency there (yara-python stops at 3.13).
+  macos:
+    name: macOS (${{ matrix.runner }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.code != 'false' || github.event.pull_request.changed_files >= 3000) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.13"
+      - run: bbot/test/ci_macos.sh
+      - run: uv sync --group dev
+      - name: Unit tests
+        run: uv run --no-sync pytest --dist loadgroup --reruns 2 -o timeout_func_only=true --timeout 1200 --disable-warnings bbot/test/test_step_1
+      - name: Install every module's dependencies
+        run: |
+          uv run --no-sync bbot --install-all-deps -y 2>&1 | tee deps.log
+          ! grep -q "Failed to install dependencies" deps.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-${{ matrix.runner }}
+          path: |
+            pytest_debug.log
+            deps.log
+          if-no-files-found: ignore
+
+  # Build the image natively for each architecture the release images target, and make sure BBOT
+  # runs in it: every Python dependency must have a wheel, or build, for that architecture.
+  docker:
+    name: Docker (${{ matrix.platform }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.outputs.code != 'false' || github.event.pull_request.changed_files >= 3000) }}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-24.04
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag bbot:ci --file Dockerfile .
+      - run: docker run --rm bbot:ci --version
+      - run: docker run --rm bbot:ci --list-modules
+
   # A Markdown-only PR skips the suite, but test_docs reads every .md file for BBOT module
   # markers, so a docs PR with a bad marker would break every later push. Run it on its own.
   docs:
@@ -71,11 +134,11 @@ jobs:
   test_matrix:
     name: test matrix passed
     if: always()
-    needs: [changes, test, docs]
+    needs: [changes, test, macos, docker, docs]
     runs-on: ubuntu-24.04
     steps:
       - name: Fail unless every dependency succeeded
         uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: changes, test, docs
+          allowed-skips: changes, test, macos, docker, docs
           jobs: ${{ toJSON(needs) }}

@@ -8,7 +8,7 @@ _A BBOT scan in real-time - visualization with [VivaGraphJS](https://github.com/
 
 !!! info "Supported Platforms"
 
-    Only **Linux** is supported at this time. **Windows** and **macOS** are *not* supported. If you use one of these platforms, consider using [Docker](#docker).
+    **Linux** and **macOS** (Apple Silicon and Intel) are supported. **Windows** is *not* supported; on Windows, use [Docker](#docker).
 
 BBOT offers multiple methods of installation, including **pipx** and **Docker**. If you're looking to tinker or write your own module, see [Setting up a Dev Environment](./dev/dev_environment.md).
 
@@ -32,11 +32,42 @@ bbot --help
 
 Installing `dev` from git can build dependencies from source, which may need a [Rust toolchain](https://rustup.rs).
 
+### macOS
+
+BBOT installs its module dependencies with [Homebrew](https://brew.sh), so install that first. Homebrew also brings the Xcode Command Line Tools, which BBOT uses to compile tools like masscan.
+
+```bash
+# Python 3.13: newer Pythons have no macOS wheels for yara-python yet
+brew install pipx openssl@3
+
+# blasthttp has no macOS wheels yet, so pip builds it from source against Homebrew's OpenSSL
+OPENSSL_DIR="$(brew --prefix openssl@3)" pipx install --python python3.13 bbot
+# or, with uv
+OPENSSL_DIR="$(brew --prefix openssl@3)" uv tool install --python 3.13 bbot
+
+# optional: install every module's dependencies up front, instead of on first use
+bbot --install-all-deps
+```
+
+Module dependencies on macOS never need `sudo`: Homebrew refuses to run as root, and BBOT doesn't ask for it. A few things differ from Linux:
+
+- **Port scanning (`portscan`)**: masscan sends raw packets through the BPF devices (`/dev/bpf*`). If you can open them, BBOT runs masscan without root. Wireshark's ChmodBPF sets that up for members of the `access_bpf` group: `brew install --cask wireshark-chmodbpf`. Otherwise BBOT asks for your sudo password. If masscan can't resolve your router's MAC address, pass it in: `-c modules.portscan.router_mac=<mac>` (find it with `arp -n "$(route -n get default | awk '/gateway/ {print $2}')"`). masscan cannot scan the machine it runs on, so it finds nothing on `127.0.0.1`.
+- **legba**: there's no Intel macOS release, so on Intel Macs BBOT installs it from Homebrew.
+- **Java (`jadx`)**: macOS ships a `java` stub that only works once a JRE is installed. If it doesn't work, BBOT installs Homebrew's `openjdk` for its own use.
+
 ### Docker
 
 Docker images are provided on [Docker Hub](https://hub.docker.com/r/blacklanternsecurity/bbot) and [GHCR](https://github.com/blacklanternsecurity/bbot/pkgs/container/bbot), along with helper script `bbot-docker.sh` to persist your scan data. Releases are on Docker Hub as `stable` and `stable-full`. The bleeding edge `dev` and `dev-full` images are built from every push to `dev` and published to GHCR at `ghcr.io/blacklanternsecurity/bbot`. `-full` images are larger and have all of BBOT's module dependencies preinstalled (wordlists, pip packages, etc.). Docker Hub's `dev` tags and the `--pre` PyPI builds are no longer updated.
 
 Scans are output to `~/.bbot/scans` (the usual place for BBOT scan data).
+
+The published images are `linux/amd64`, so on Apple Silicon (and other arm64 hosts) Docker runs them under emulation. To run BBOT natively instead, build the image yourself, which takes a few minutes:
+
+```bash
+git clone https://github.com/blacklanternsecurity/bbot && cd bbot
+docker build -t bbot:full -f Dockerfile.full .
+docker run -it bbot:full --help
+```
 
 ```bash
 # dev (bleeding edge)
