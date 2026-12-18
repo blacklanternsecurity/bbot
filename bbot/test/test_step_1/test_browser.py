@@ -38,6 +38,13 @@ JS_PAGE = """<html><head><title>js page</title></head><body>
 # a page inside JS_PAGE's frame, with a script of its own
 FRAME_PAGE = """<html><body><script src="/frame.js"></script></body></html>"""
 
+# a page under a base URL, with a script, workers started from a relative and an absolute path, and one from a Blob
+WORKERS_PAGE = """<html><head><base href="/sub/"></head><body><script src="page.js"></script><script>
+new Worker("worker.js");
+new Worker("/top_worker.js");
+new Worker(URL.createObjectURL(new Blob(["self.onmessage = null;"])));
+</script></body></html>"""
+
 # shaped like a Cloudflare managed challenge: blasthttp concludes needs_browser, and the page's script clears it
 CHALLENGE_PAGE = """<html><head><title>Just a moment...</title></head><body><script>
 document.cookie = "cleared=1; path=/";
@@ -177,6 +184,29 @@ async def test_browser_visit(bbot_scanner, bbot_httpserver):
 
     await scan._cleanup()
     assert await no_browser_processes()
+
+
+@pytest.mark.browser
+@pytest.mark.asyncio
+async def test_browser_workers(bbot_scanner, bbot_httpserver):
+    """A worker's script is in the page's network, marked as the worker's, at the URL the page's base resolves it to"""
+
+    def handler(request):
+        if request.path.endswith(".js"):
+            return Response("self.onmessage = null;", content_type="application/javascript")
+        return Response(WORKERS_PAGE, content_type="text/html")
+
+    bbot_httpserver.expect_request(re.compile(".*")).respond_with_handler(handler)
+    scan = await browser_scan(bbot_scanner)
+    visit = await scan.helpers.browser.visit(bbot_httpserver.url_for("/"))
+
+    scripts = {n["url"]: n["worker"] for n in visit.network if n["resource_type"] == "script"}
+    assert scripts == {
+        bbot_httpserver.url_for("/sub/page.js"): False,
+        bbot_httpserver.url_for("/sub/worker.js"): True,
+        bbot_httpserver.url_for("/top_worker.js"): True,
+    }
+    await scan._cleanup()
 
 
 @pytest.mark.browser

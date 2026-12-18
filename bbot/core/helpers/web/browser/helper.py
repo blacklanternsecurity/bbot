@@ -11,6 +11,7 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
+from urllib.parse import urldefrag, urljoin
 
 import blasthttp
 
@@ -88,9 +89,10 @@ class BrowserVisit:
     title: str = ""
     dom: str = None
     screenshot: bytes = None
-    # every response the page received: {"url", "status", "method", "resource_type", "main_frame", "content_type",
-    # "response", "sent"}, where "main_frame" is whether the page itself made the request, rather than a frame inside
-    # it, "content_type" is the response's, "response" is a blasthttp Response for text resources fetched with GET
+    # every response the page received: {"url", "status", "method", "resource_type", "main_frame", "worker",
+    # "content_type", "response", "sent"}, where "main_frame" is whether the page itself made the request, rather than a
+    # frame inside it, "worker" is whether it's the script of a worker the page started, which runs in the worker rather
+    # than the page, "content_type" is the response's, "response" is a blasthttp Response for text resources fetched with GET
     # (see NETWORK_BODY_TYPES), otherwise None, and "sent" is how a request the page's own code made was sent (see
     # SENT_REQUEST_TYPES): {"body", "content_type", "cookies", "headers"}, the headers being only the ones the page set,
     # otherwise None
@@ -307,15 +309,22 @@ class BrowserHelper:
         artifacts = self._enabled_artifacts()
         async with self._page(url) as page:
             responses = []
+            workers = []
             if "network" in artifacts:
                 page.on("response", lambda r: responses.append(r))
+                page.on("worker", lambda w: workers.append(w))
             main, redirect = await self._open(page, url)
             if main is None:
                 return None
             visit = BrowserVisit(url=url, response=main, title=await page.title(), redirect=redirect)
+            worker_urls = set()
+            if workers:
+                # Firefox gives a worker's URL as the page wrote it, which the page's base URL resolves
+                base = await page.evaluate("document.baseURI")
+                worker_urls = {urldefrag(urljoin(base, worker.url)).url for worker in workers}
             # bodies are read while the page is still open
             for response in responses:
-                visit.network.append(await self._network_entry(response))
+                visit.network.append(await self._network_entry(response, worker_urls))
             if "dom" in artifacts:
                 visit.dom = await page.content()
             if "screenshot" in artifacts:
@@ -519,7 +528,7 @@ class BrowserHelper:
             response = documents.get_nowait()
         return await self._to_response(response, url)
 
-    async def _network_entry(self, response):
+    async def _network_entry(self, response, worker_urls):
         request = response.request
         try:
             main_frame = request.frame.parent_frame is None
@@ -532,6 +541,7 @@ class BrowserHelper:
             "method": request.method,
             "resource_type": request.resource_type,
             "main_frame": main_frame,
+            "worker": response.url in worker_urls,
             "content_type": response.headers.get("content-type", ""),
             "response": None,
             "sent": None,
