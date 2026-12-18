@@ -1043,6 +1043,106 @@ async def test_event_discovery_context():
 
 
 @pytest.mark.asyncio
+async def test_event_discovery_context_placeholders():
+    """
+    A discovery context placeholder reads the fields an event offers and the keys of its data. Any other
+    placeholder is left as written, so target data that looks like one can't read anything from the scan.
+    """
+    scan = Scanner("evilcorp.com")
+    await scan._prep()
+    dummy_module = scan._make_dummy_module("dummy_module")
+
+    ip_event = dummy_module.make_event("1.2.3.4", "IP_ADDRESS", parent=scan.root_event)
+    url_event = dummy_module.make_event(
+        "http://evilcorp.com/",
+        "URL",
+        parent=ip_event,
+        tags=["status-200"],
+        context="{module} asked {event.parent.host} and got {event.http_status} from {event.data[url]}",
+    )
+    assert url_event.discovery_context == "dummy_module asked 1.2.3.4 and got 200 from http://evilcorp.com/"
+
+    # the scan event's data is the whole preset, and it offers none of it
+    ip_event.discovery_context = "{module} found {event.type} under {event.parent.type}: {event.parent.data}"
+    assert ip_event.discovery_context == "dummy_module found IP_ADDRESS under SCAN: {event.parent.data}"
+
+    for placeholder in (
+        "{module.scan.config}",
+        "{module.scan.config[modules]}",
+        "{event.scan.config}",
+        "{event.module.scan.config}",
+        "{event.__init__.__globals__}",
+        "{event.host.__class__}",
+        "{event.data.__class__}",
+        "{event.type[0]}",
+        "{event.type:>50}",
+        "{event.type!r}",
+    ):
+        # the way a module's f-string puts a URL or a header value into its context
+        event = dummy_module.make_event(
+            "evilcorp.com",
+            "DNS_NAME",
+            parent=scan.root_event,
+            context=f"{{module}} found {{event.type}} at http://evilcorp.com/{placeholder}",
+        )
+        assert event.discovery_context == f"dummy_module found DNS_NAME at http://evilcorp.com/{placeholder}"
+
+    # a context that isn't a string is stored as given
+    event = dummy_module.make_event("evilcorp.com", "DNS_NAME", parent=scan.root_event, context=123)
+    assert event.discovery_context == 123
+
+    await scan._cleanup()
+
+
+def test_event_discovery_context_placeholders_in_use():
+    """
+    Every placeholder BBOT's own code writes into a discovery context reads only fields that some event offers.
+    """
+    import re
+    import ast
+    from bbot.core.event.base import BaseEvent
+
+    def event_classes(cls=BaseEvent):
+        yield cls
+        for subclass in cls.__subclasses__():
+            yield from event_classes(subclass)
+
+    offered = set().union(*(cls._discovery_context_fields for cls in event_classes()))
+
+    package_dir = Path(__file__).parents[2]
+    unreadable = set()
+    for path in package_dir.rglob("*.py"):
+        if "test" in path.relative_to(package_dir).parts:
+            continue
+        tree = ast.parse(path.read_text())
+        # docstrings aren't contexts, and an f-string is read whole instead of piece by piece
+        skipped = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.JoinedStr):
+                skipped.update(id(value) for value in node.values)
+            elif isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                if ast.get_docstring(node, clean=False) is not None:
+                    skipped.add(id(node.body[0].value))
+        for node in ast.walk(tree):
+            if id(node) in skipped:
+                continue
+            if isinstance(node, ast.JoinedStr):
+                # the literal parts arrive unescaped; an interpolated value is unknown until runtime
+                text = "".join(v.value if isinstance(v, ast.Constant) else "\0" for v in node.values)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                text = node.value
+            else:
+                continue
+            for placeholder in BaseEvent._discovery_context_regex.findall(text):
+                # {module}, or {event} followed by attributes and then keys
+                attributes = re.fullmatch(r"\{event((?:\.\w+)*)(?:\[\w+\])*\}", placeholder)
+                if placeholder != "{module}" and not (attributes and set(attributes[1].split(".")[1:]) <= offered):
+                    unreadable.add(f"{path.relative_to(package_dir)}:{node.lineno} {placeholder}")
+
+    assert not unreadable, f"Placeholders no event offers the fields for: {sorted(unreadable)}"
+
+
+@pytest.mark.asyncio
 async def test_url_template_segment(bbot_scanner):
     # a URL with an unfilled {placeholder} path segment is never visited, and neither is anything found under it
     scan = bbot_scanner(config={"url_querystring_remove": False})

@@ -11,7 +11,6 @@ repos:
       - id: check-added-large-files
       - id: check-ast
       - id: check-builtin-literals
-      - id: check-byte-order-marker
       - id: check-case-conflict
       # - id: check-docstring-first
       # - id: check-executables-have-shebangs
@@ -37,7 +36,7 @@ repos:
       - id: trailing-whitespace
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.4
+    rev: v0.17.6
     hooks:
       - id: ruff
       - id: ruff-format
