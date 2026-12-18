@@ -11,6 +11,8 @@ class github(BaseModule):
 
     _qsize = 1
     base_url = "https://api.github.com"
+    # the modules whose api_key is a GitHub token. A key set on any of them is used by all of them.
+    github_modules = ("git_clone", "github_codesearch", "github_org", "github_usersearch", "github_workflows")
     ping_url = f"{base_url}/zen"
 
     def prepare_api_request(self, url, kwargs):
@@ -22,8 +24,7 @@ class github(BaseModule):
         self.headers = {}
         api_keys = set()
         modules_config = self.scan.config.get("modules", {})
-        git_modules = [m for m in modules_config if str(m).startswith("git")]
-        for module_name in git_modules:
+        for module_name in {*self.github_modules, self.name}:
             module_config = modules_config.get(module_name, {})
             api_key = module_config.get("api_key", "")
             if isinstance(api_key, str):

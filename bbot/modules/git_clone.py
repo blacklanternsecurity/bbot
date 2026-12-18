@@ -48,6 +48,9 @@ class git_clone(github):
     async def clone_git_repository(self, repository_url):
         owner = repository_url.split("/")[-2]
         folder = self.output_dir / owner
+        if not folder.resolve().is_relative_to(self.output_dir.resolve()):
+            self.warning(f"Skipping {repository_url}: its clone folder is outside {self.output_dir}")
+            return
         self.helpers.mkdir(folder)
 
         safe_flags = [

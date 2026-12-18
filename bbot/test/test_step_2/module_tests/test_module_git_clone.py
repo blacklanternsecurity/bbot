@@ -17,6 +17,8 @@ class TestGit_Clone(ModuleTestBase):
     modules_overrides = ["github_org", "speculate", "git_clone"]
 
     file_content = "https://admin:admin@the-internet.herokuapp.com/basic_auth"
+    # the path between the test directory and the repository in the URL git_clone is given
+    repo_parent = ""
 
     async def setup_before_prep(self, module_test):
         module_test.blasthttp_mock.add_response(url="https://api.github.com/zen")
@@ -189,7 +191,7 @@ class TestGit_Clone(ModuleTestBase):
 
         def new_filter_event(event):
             event.data["url"] = event.data["url"].replace(
-                "https://github.com/blacklanternsecurity", f"file://{temp_path}"
+                "https://github.com/blacklanternsecurity", f"file://{temp_path}{self.repo_parent}"
             )
             event.parsed_url = module_test.scan.helpers.urlparse(event.data["url"])
             return old_filter_event(event)
@@ -229,3 +231,29 @@ class TestGit_CloneWithBlob(TestGit_Clone):
         tar_stream = io.BytesIO(tar_bytes)
         with tarfile.open(fileobj=tar_stream, mode="r:gz") as tar:
             assert "test_keys/keys.txt" in tar.getnames()
+
+
+class TestGit_CloneOutsideOutputDir(TestGit_Clone):
+    """A repository URL can't place its clone outside the git_repos folder."""
+
+    output_folder = bbot_test_dir / "test_git_clone_contained"
+    config_overrides = {"modules": {"git_clone": {"api_key": "asdf", "output_folder": str(output_folder)}}}
+    # ".." is the URL's owner segment, which names the clone's parent folder
+    repo_parent = "/owner/.."
+
+    async def setup_after_prep(self, module_test):
+        await super().setup_after_prep(module_test)
+        (Path(BBOT_TEST_DIR) / "owner").mkdir(exist_ok=True)
+
+    def check(self, module_test, events):
+        assert any(e.type == "CODE_REPOSITORY" and "/owner/../test_keys" in e.data["url"] for e in events), (
+            "The repository URL never reached git_clone"
+        )
+        filesystem_events = [e for e in events if e.type == "FILESYSTEM"]
+        assert not filesystem_events, f"Expected no clone, got: {filesystem_events}"
+        git_repos = self.output_folder / "git_repos"
+        assert list(self.output_folder.iterdir()) == [git_repos], "Something was written beside git_repos"
+        assert not list(git_repos.iterdir()), "Expected nothing to be cloned"
+        # the scan runs in the module_test fixture, so its log records belong to the setup phase
+        log_text = "\n".join(r.message for r in module_test.caplog.get_records("setup"))
+        assert f"is outside {git_repos}" in log_text, "Expected a warning that the clone was skipped"

@@ -11,7 +11,7 @@ class Postgres(SQLTemplate):
     }
 
     class Config(BaseModuleConfig):
-        username: str = Field("postgres", description="The username to connect to Postgres", sensitive=True)
+        username: str = Field("postgres", description="The username to connect to Postgres")
         password: str = Field("bbotislife", description="The password to connect to Postgres", sensitive=True)
         host: str = Field("localhost", description="The server running Postgres")
         port: int = Field(5432, description="The port to connect to Postgres")

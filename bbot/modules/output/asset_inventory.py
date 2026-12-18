@@ -66,6 +66,8 @@ class asset_inventory(CSV):
         "DNS Records",
     ]
     filename = "asset-inventory.csv"
+    # a spreadsheet runs a cell that starts with one of these as a formula, whether or not the CSV quotes it
+    _formula_prefixes = ("=", "+", "-", "@", "\t", "\r")
 
     async def setup(self):
         self.assets = {}
@@ -150,6 +152,9 @@ class asset_inventory(CSV):
                 "DNS Records": ", ".join(sorted([str(r) for r in getattr(asset, "dns_records", [])])),
             }
             row.update(asset.custom_fields)
+            for column, value in row.items():
+                if str(value).startswith(self._formula_prefixes):
+                    row[column] = f"'{value}"
             self.writerow(row)
 
         for header in ("Domains", "IP Addresses", "Open Ports"):
@@ -272,22 +277,22 @@ class Asset:
             ports = [i.strip() for i in row.get("Open Ports", "").split(",")]
             self.ports.update({i for i in ports if i and is_port(i)})
             # findings
-            findings = [i.strip() for i in row.get("Findings", "").splitlines()]
+            findings = [i.strip() for i in _strip_formula_guard(row.get("Findings", "")).splitlines()]
             self.findings.update({i for i in findings if i})
             # technologies
-            technologies = [i.strip() for i in row.get("Technologies", "").splitlines()]
+            technologies = [i.strip() for i in _strip_formula_guard(row.get("Technologies", "")).splitlines()]
             self.technologies.update({i for i in technologies if i})
             # risk rating
             risk_rating = row.get("Risk Rating", "").strip()
             if risk_rating and risk_rating.isdigit() and int(risk_rating) > self.risk_rating:
                 self.risk_rating = int(risk_rating)
             # provider
-            provider = row.get("Provider", "").strip()
+            provider = _strip_formula_guard(row.get("Provider", "")).strip()
             if provider:
                 self.provider = provider
         # custom fields
         for k, v in row.items():
-            v = str(v)
+            v = _strip_formula_guard(str(v))
             # update the custom field if it doesn't clash with our main fields
             # and if the new value isn't blank
             if v and k not in asset_inventory.header_row:
@@ -355,6 +360,13 @@ class Asset:
     @property
     def http_status_full(self):
         return str(self.http_status) + (f" -> {self.redirect_location}" if self.redirect_location else "")
+
+
+def _strip_formula_guard(cell):
+    """Remove the ' that report() puts in front of a cell a spreadsheet would run as a formula."""
+    if cell.startswith("'") and cell[1:].startswith(asset_inventory._formula_prefixes):
+        return cell[1:]
+    return cell
 
 
 def _make_hostkey(host, ips):

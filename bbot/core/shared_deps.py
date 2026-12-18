@@ -1,27 +1,3 @@
-DEP_DOCKER = [
-    {
-        "name": "Check if Docker is already installed",
-        "command": "docker --version",
-        "register": "docker_installed",
-        "ignore_errors": True,
-    },
-    {
-        "name": "Install Docker (Non-Debian)",
-        "package": {"name": "docker", "state": "present"},
-        "become": True,
-        "when": "ansible_facts['os_family'] != 'Debian' and docker_installed.rc != 0",
-    },
-    {
-        "name": "Install Docker (Debian)",
-        "package": {
-            "name": "docker.io",
-            "state": "present",
-        },
-        "become": True,
-        "when": "ansible_facts['os_family'] == 'Debian' and docker_installed.rc != 0",
-    },
-]
-
 DEP_MASSCAN = [
     {
         "name": "install os deps (Debian)",
@@ -93,7 +69,7 @@ DEP_JAVA = [
     },
 ]
 
-# shared module dependencies -- docker, java, etc.
+# shared module dependencies -- masscan, java, etc.
 SHARED_DEPS = {}
 for var, val in list(locals().items()):
     if var.startswith("DEP_") and isinstance(val, list):

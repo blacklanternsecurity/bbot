@@ -45,6 +45,23 @@ def parse_dotted_cli(entries, index=None):
 log = logging.getLogger("bbot.presets.args")
 
 
+class _StoreRejectingRepeatedLists(argparse.Action):
+    """
+    argparse's default store action, except that giving a list option more than once is an error.
+
+    Every value for a list option goes after a single flag (`-c a=1 b=2`), so a second occurrence would otherwise
+    replace the first one without any warning.
+    """
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        # argparse seeds each dest with the default object itself, so anything else means the option already ran
+        if self.nargs in ("+", "*") and getattr(namespace, self.dest, self.default) is not self.default:
+            raise BBOTArgumentError(
+                f"{option_string} was given more than once. Put all of its values after a single {option_string}."
+            )
+        setattr(namespace, self.dest, values)
+
+
 class BBOTArgs:
     scan_examples = [
         (
@@ -255,6 +272,8 @@ class BBOTArgs:
             }
         )
         p = argparse.ArgumentParser(*args, **kwargs)
+        # applies to every option without an explicit action, so new list options get the check too
+        p.register("action", None, _StoreRejectingRepeatedLists)
 
         target = p.add_argument_group(title="Target")
         target.add_argument("-t", "--targets", nargs="+", default=[], help="Target scope", metavar="TARGET")
