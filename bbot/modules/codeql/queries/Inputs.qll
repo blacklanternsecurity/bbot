@@ -185,9 +185,80 @@ private DataFlow::FunctionNode messageHandler() {
   )
 }
 
+/**
+ * Holds if `value` becomes text in `blob`: one of the parts it's made from, or concatenated into one, as itself, its
+ * toString() or String() of it.
+ */
+private predicate inBlob(DataFlow::NewNode blob, DataFlow::Node value) {
+  blob = DataFlow::globalVarRef("Blob").getAnInstantiation() and
+  exists(DataFlow::Node part, DataFlow::Node piece |
+    part = blob.getArgument(0).getALocalSource().(DataFlow::ArrayCreationNode).getAnElement() and
+    (piece = part or piece = part.(StringOps::ConcatenationRoot).getALeaf())
+  |
+    value = piece
+    or
+    piece.(DataFlow::MethodCallNode).calls(value, "toString")
+    or
+    piece = DataFlow::globalVarRef("String").getACall() and
+    value = piece.(DataFlow::CallNode).getArgument(0)
+  )
+}
+
+/** Gets a value that reaches `node`, where a page makes a worker's script, followed through functions and globals. */
+private DataFlow::SourceNode workerScriptValue(DataFlow::Node node, DataFlow::TypeBackTracker t) {
+  t.start() and
+  (
+    node = DataFlow::globalVarRef("Worker").getAnInstantiation().getArgument(0)
+    or
+    node = DataFlow::globalVarRef("URL").getAMemberCall("createObjectURL").getArgument(0)
+    or
+    inBlob(_, node)
+  ) and
+  result = node.getALocalSource()
+  or
+  exists(DataFlow::TypeBackTracker t2 | result = workerScriptValue(node, t2).backtrack(t2, t))
+}
+
+/**
+ * Holds if the worker started at `start` runs `code`, whose source text the page makes the worker's script with
+ * URL.createObjectURL(new Blob([...])).
+ */
+private predicate workerCode(DataFlow::FunctionNode code, DataFlow::NewNode start) {
+  start = DataFlow::globalVarRef("Worker").getAnInstantiation() and
+  exists(DataFlow::CallNode url, DataFlow::NewNode blob, DataFlow::Node text |
+    url = DataFlow::globalVarRef("URL").getAMemberCall("createObjectURL") and
+    url = workerScriptValue(start.getArgument(0), DataFlow::TypeBackTracker::end()) and
+    blob = workerScriptValue(url.getArgument(0), DataFlow::TypeBackTracker::end()) and
+    inBlob(blob, text) and
+    code = workerScriptValue(text, DataFlow::TypeBackTracker::end())
+  )
+}
+
+/**
+ * Holds if `handler` handles the messages of the worker started at `start`, which only the page that started it can
+ * post, not other windows.
+ */
+private predicate workerHandler(DataFlow::FunctionNode handler, DataFlow::NewNode start) {
+  handler = messageHandler() and
+  exists(DataFlow::FunctionNode code |
+    workerCode(code, start) and
+    handler.getFunction().getEnclosingContainer*() = code.getFunction()
+  )
+}
+
+/** Gets the worker the page starts at `start`, tracked to where the page uses it. */
+private DataFlow::SourceNode startedWorker(DataFlow::NewNode start, DataFlow::TypeTracker t) {
+  t.start() and
+  start = DataFlow::globalVarRef("Worker").getAnInstantiation() and
+  result = start
+  or
+  exists(DataFlow::TypeTracker t2 | result = startedWorker(start, t2).track(t2, t))
+}
+
 /** Gets the event a message handler is given, unwrapping jQuery's `originalEvent`. */
 private DataFlow::SourceNode messageEvent(DataFlow::FunctionNode handler) {
   handler = messageHandler() and
+  not workerHandler(handler, _) and
   (
     result = handler.getParameter(0)
     or
@@ -644,7 +715,10 @@ private predicate echoedByServer(DataFlow::Node node1, DataFlow::Node node2) {
   )
 }
 
-/** Holds if data the attacker put in at `node1` comes back out at `node2`: through storage or cookies, or an error. */
+/**
+ * Holds if data the attacker put in at `node1` comes back out at `node2`: through storage or cookies, a worker, or an
+ * error.
+ */
 predicate secondOrderStep(DataFlow::Node node1, DataFlow::Node node2) {
   exists(string storage, string key |
     storageWrite(node1, storage, key) and
@@ -652,6 +726,16 @@ predicate secondOrderStep(DataFlow::Node node1, DataFlow::Node node2) {
   )
   or
   cookieStep(node1, node2)
+  or
+  // what the page posts to a worker it started, as the worker's message handlers read it
+  exists(DataFlow::NewNode start, DataFlow::FunctionNode handler |
+    workerHandler(handler, start) and
+    node1 =
+      startedWorker(start, DataFlow::TypeTracker::end())
+          .getAMethodCall("postMessage")
+          .getArgument(0) and
+    node2 = handler.getParameter(0).getAPropertyRead("data")
+  )
   or
   // errors that quote what failed to parse (V8's JSON.parse, Firefox's URL), wherever they're caught
   exists(DataFlow::InvokeNode parse |

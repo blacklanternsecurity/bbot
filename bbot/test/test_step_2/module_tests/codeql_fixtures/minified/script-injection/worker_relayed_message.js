@@ -1,0 +1,1 @@
+var loader=new Worker(URL.createObjectURL(new Blob(["(",function(){self.onmessage=function(e){importScripts(e.data)}}.toString(),")()"],{type:"application/javascript"})));window.addEventListener("message",(function(e){loader.postMessage(e.data)}));
