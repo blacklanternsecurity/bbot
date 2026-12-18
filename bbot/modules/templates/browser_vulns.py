@@ -248,8 +248,8 @@ class browser_vulns(BaseModule):
 
     def page_scripts(self, visit):
         """
-        The scripts the page itself loaded, as {url: code}. A frame's scripts run in the frame's own page, so
-        they're left out, and found when that page is visited.
+        The scripts the page itself loaded, as {url: code}, its workers' included (marked "worker" in its network).
+        A frame's scripts run in the frame's own page, so they're left out, and found when that page is visited.
         """
         scripts = {}
         for request in visit.network:
