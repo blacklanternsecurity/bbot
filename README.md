@@ -65,7 +65,7 @@ config:
     brute_threads: 1000
   # put your API keys here
   # modules:
-  #   github:
+  #   github_codesearch:
   #     api_key: ""
   #   chaos:
   #     api_key: ""

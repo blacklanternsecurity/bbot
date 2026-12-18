@@ -1,6 +1,6 @@
+import os
 import json
 from functools import partial
-from pydantic import model_validator
 from bbot.modules.base import BaseModule
 from bbot.core.config.models import BaseModuleConfig, Field, VersionStr
 
@@ -17,14 +17,14 @@ class trufflehog(BaseModule):
     }
 
     class Config(BaseModuleConfig):
-        version: VersionStr = Field("3.100.0", description="trufflehog version")
+        version: VersionStr = Field("3.100.1", description="trufflehog version")
         config: str = Field("", description="File path or URL to YAML trufflehog config")
         only_verified: bool = Field(
-            True, description="Only report credentials that have been verified. Must be off when verify is off"
+            True, description="Only report credentials that have been verified. Ignored when verify is off"
         )
         verify: bool = Field(
             True,
-            description="Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog sends nothing, every credential is reported as possible, and only_verified must be off too",
+            description="Check each credential against the service it belongs to, which can mean logging in with it. When off, trufflehog checks no credential and every credential is reported as possible",
         )
         concurrency: int = Field(8, description="Number of concurrent workers")
         collapse_duplicates: bool = Field(
@@ -35,13 +35,6 @@ class trufflehog(BaseModule):
             False,
             description="Scan for deleted github forks. WARNING: This is SLOW. For a smaller repository, this process can take 20 minutes. For a larger repository, it could take hours.",
         )
-
-        @model_validator(mode="after")
-        def _only_verified_needs_verify(self):
-            # with nothing verified, only_verified would hide every result
-            if self.only_verified and not self.verify:
-                raise ValueError("only_verified needs verify: with verify off, set only_verified to false too")
-            return self
 
     deps_ansible = [
         {
@@ -67,6 +60,10 @@ class trufflehog(BaseModule):
     async def setup(self):
         self.verified = self.config.get("only_verified", True)
         self.verify = self.config.get("verify", True)
+        if self.verified and not self.verify:
+            # with nothing verified, only_verified would hide every result
+            self.warning("only_verified is ignored because verify is off: every credential is reported as possible")
+            self.verified = False
         self.concurrency = self.config.get("concurrency", 8)
         self.collapse_duplicates = self.config.get("collapse_duplicates", True)
 
@@ -79,6 +76,9 @@ class trufflehog(BaseModule):
             for module_name in ("github", "github_codesearch", "github_org", "git_clone"):
                 module_config = self.scan.config.get("modules", {}).get(module_name, {})
                 api_key = module_config.get("api_key", "")
+                # the other module may hold a list of keys; trufflehog takes one
+                if isinstance(api_key, list):
+                    api_key = next((k for k in api_key if k), "")
                 if api_key:
                     self.github_token = api_key
                     break
@@ -191,6 +191,7 @@ class trufflehog(BaseModule):
         if self.config_file:
             command.append("--config=" + str(self.config_file))
         command.append("--concurrency=" + str(self.concurrency))
+        run_kwargs = {}
         if module == "git":
             command.append("git")
             command.append("file://" + path)
@@ -210,9 +211,9 @@ class trufflehog(BaseModule):
             command.append("--repo=" + path)
             command.append("--object-discovery")
             command.append("--delete-cached-data")
-            command.append("--token=" + self.github_token)
+            # in the environment, other local users can't read the token as they can a command line
+            run_kwargs["env"] = {**os.environ, "GITHUB_TOKEN": self.github_token}
 
-        run_kwargs = {}
         if stdin_data is not None:
             run_kwargs["input"] = stdin_data
 

@@ -23,12 +23,13 @@ def _parse_cdx_response(text):
 
 
 def _drop_crawl_loop_urls(urls, min_spread):
-    """Drop URLs that run through a crawl loop, a folder whose names recur at deeper and deeper levels below it.
+    """Drop URLs that run deep into a crawl loop, a folder whose names recur at deeper and deeper levels below it.
 
-    A folder's depth spread is the average number of levels below it that each name below it appears at. A loop's entry
-    is a folder whose spread is above ``min_spread`` while its parent's isn't, and its loop names are the names found at
-    more than ``min_spread`` levels below it. URLs below the entry that use a loop name are dropped. Designed to run in a
-    separate process. Returns the kept URLs, in order, and a {loop entry: dropped URL count} dict.
+    A folder's depth spread is the average number of levels below it that each name below it appears at. An entry is a
+    folder whose spread is above ``min_spread`` while its parent's isn't, and its loop names are the names found at more
+    than ``min_spread`` levels below it. A URL is dropped when it holds more than ``min_spread`` loop names, so each URL
+    is judged by its own path and a loop's shallowest URLs are kept. Designed to run in a separate process. Returns the
+    kept URLs in order and an {entry: dropped URL count} dict.
     """
     segments_by_host = defaultdict(dict)
     for url in urls:
@@ -80,7 +81,10 @@ def _drop_crawl_loop_urls(urls, min_spread):
                 for level, name in enumerate(tail):
                     levels[name].add(level)
             loop_names = {name for name, name_levels in levels.items() if len(name_levels) > min_spread}
-            loop_urls = [url for url, tail in url_tails.items() if not loop_names.isdisjoint(tail)]
+            # a page beside a loop can share a few names with it, so only a URL's own count of them drops it
+            loop_urls = [
+                url for url, tail in url_tails.items() if sum(name in loop_names for name in tail) > min_spread
+            ]
             if loop_urls:
                 dropped.update(loop_urls)
                 loops[f"{host}/{'/'.join(entry)}"] = len(loop_urls)
@@ -126,7 +130,7 @@ class wayback(subdomain_enum):
     # if any single path segment repeats more than this many times, it's a path loop / crawler trap
     _max_path_segment_repeats = 3
     # a crawl loop reuses its names at many levels below its entry: more than this many per name on average, and more
-    # than this many for each name whose URLs get dropped
+    # than this many for each loop name. A URL that holds more than this many loop names is dropped
     _crawl_loop_min_spread = 3
 
     # YARA rules for filtering junk URLs out of CDX results.
@@ -587,13 +591,14 @@ rule akamai_bot_manager_url
         if junk_dropped:
             self.verbose(f"Filtered {junk_dropped:,} junk URLs via YARA rules for {query}")
 
-        # crawl loops only show across the whole list, which can run to 100K URLs, so this runs in another process
-        if urls:
+        # crawl loops only show across the whole list, which can run to 100K URLs, so this runs in another process.
+        # a hostname found inside a loop is still a hostname, so it's skipped when only hostnames are emitted
+        if self.urls and urls:
             urls, loops = await self.helpers.run_in_executor_mp(
                 _drop_crawl_loop_urls, urls, self._crawl_loop_min_spread
             )
             for folder, dropped in loops.items():
-                self.verbose(f"Dropped {dropped:,} archived URLs under crawl loop {folder}")
+                self.verbose(f"Dropped {dropped:,} archived URLs deep in a crawl loop under {folder}")
 
         # pre-extract metadata from raw URLs before collapse strips query strings
         raw_url_params, archive_urls, interesting_files = {}, {}, {}

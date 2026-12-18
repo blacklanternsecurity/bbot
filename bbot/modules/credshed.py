@@ -15,7 +15,7 @@ class credshed(subdomain_enum):
     }
 
     class Config(BaseModuleConfig):
-        username: str = Field("", description="Credshed username", sensitive=True, mandatory=True)
+        username: str = Field("", description="Credshed username", mandatory=True)
         password: str = Field("", description="Credshed password", sensitive=True, mandatory=True)
         credshed_url: str = Field("", description="URL of credshed server", mandatory=True)
 
