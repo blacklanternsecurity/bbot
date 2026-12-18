@@ -234,15 +234,27 @@ private predicate workerCode(DataFlow::FunctionNode code, DataFlow::NewNode star
   )
 }
 
+/** Holds if `file` is a script the browser ran as one of the page's workers, which codeql.py names worker_N.js. */
+private predicate workerScript(File file) { file.getBaseName().regexpMatch("worker_[0-9]+\\.js") }
+
 /**
  * Holds if `handler` handles the messages of the worker started at `start`, which only the page that started it can
  * post, not other windows.
  */
 private predicate workerHandler(DataFlow::FunctionNode handler, DataFlow::NewNode start) {
   handler = messageHandler() and
-  exists(DataFlow::FunctionNode code |
-    workerCode(code, start) and
-    handler.getFunction().getEnclosingContainer*() = code.getFunction()
+  (
+    exists(DataFlow::FunctionNode code |
+      workerCode(code, start) and
+      handler.getFunction().getEnclosingContainer*() = code.getFunction()
+    )
+    or
+    // a worker started from a URL runs one of the page's worker scripts, which can't be told apart. A page's files
+    // share a folder
+    workerScript(handler.getFile()) and
+    start = DataFlow::globalVarRef("Worker").getAnInstantiation() and
+    not workerCode(_, start) and
+    start.getFile().getParentContainer() = handler.getFile().getParentContainer()
   )
 }
 
@@ -259,6 +271,7 @@ private DataFlow::SourceNode startedWorker(DataFlow::NewNode start, DataFlow::Ty
 private DataFlow::SourceNode messageEvent(DataFlow::FunctionNode handler) {
   handler = messageHandler() and
   not workerHandler(handler, _) and
+  not workerScript(handler.getFile()) and
   (
     result = handler.getParameter(0)
     or

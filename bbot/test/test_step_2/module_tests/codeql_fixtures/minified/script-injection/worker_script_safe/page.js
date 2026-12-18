@@ -1,0 +1,1 @@
+var loader=new Worker("/worker.js");loader.postMessage("https://cdn.example.com/lib.js");

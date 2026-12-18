@@ -1,0 +1,1 @@
+self.onmessage=function(s){importScripts(s.data)};

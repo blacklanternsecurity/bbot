@@ -28,6 +28,10 @@ MESSAGE_LOCATION = re.compile(r'\[\["([^"]*)"\|"relative:///([^:"]+):(\d+):(\d+)
 PAGE_FILE = "page.html"
 # the page as the server sent it, beside its DOM when it had code the loaded page lost
 SERVED_FILE = "page_served.html"
+# each script's file, and that of a script the browser ran as a worker, whose messages the queries know come from the
+# page that started it, not other windows (see Inputs.qll)
+SCRIPT_FILE = "script_{}.js"
+WORKER_FILE = "worker_{}.js"
 # longest code snippet shown in a finding
 SNIPPET_MAX = 150
 
@@ -164,8 +168,9 @@ class codeql(browser_vulns):
         if page is None:
             return
         visit, scripts, fingerprint = page
+        workers = {request["url"] for request in visit.network if request["worker"]}
         (findings, parameters), first = await self.analyze_once(
-            fingerprint, lambda: self.analyze_page(visit.dom, scripts, self.served_page(visit))
+            fingerprint, lambda: self.analyze_page(visit.dom, scripts, self.served_page(visit), workers)
         )
         if not first:
             self.debug(f"Already analyzed a page with the same code as {url}")
@@ -205,11 +210,11 @@ class codeql(browser_vulns):
         host = self.helpers.urlparse(url).hostname or ""
         return any(parent in self.skip_hosts for parent in self.helpers.domain_parents(host, include_self=True))
 
-    async def analyze_page(self, dom, scripts, served=None):
+    async def analyze_page(self, dom, scripts, served=None, workers=()):
         """
         CodeQL's findings for a page, each as to_finding() makes them, and the URL parameters its code passes to a sink,
         as (findings, parameter names). `served` is the page as the server sent it, if it had code the loaded page lost
-        (see `served_page()`).
+        (see `served_page()`). `workers` are the URLs of the scripts the browser ran as the page's workers.
         """
         # a database grows with the code in it: a page loading the same scripts as one CodeQL ran out of memory on, with
         # at least as much code in all, would too
@@ -230,7 +235,7 @@ class codeql(browser_vulns):
             # each script's code, as a hash
             code = {}
             for i, (script_url, script) in enumerate(scripts.items()):
-                file_name = f"script_{i}.js"
+                file_name = (WORKER_FILE if script_url in workers else SCRIPT_FILE).format(i)
                 (source_root / file_name).write_text(script)
                 origins[file_name] = script_url
                 code[file_name] = sha256(script.encode()).hexdigest()
