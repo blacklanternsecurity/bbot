@@ -37,7 +37,7 @@ class neo4j(BaseOutputModule):
 
     class Config(BaseModuleConfig):
         uri: str = Field("bolt://localhost:7687", description="Neo4j server + port", sensitive=True)
-        username: str = Field("neo4j", description="Neo4j username", sensitive=True)
+        username: str = Field("neo4j", description="Neo4j username")
         password: str = Field("bbotislife", description="Neo4j password", sensitive=True)
 
     deps_pip = ["neo4j"]

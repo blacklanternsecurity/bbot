@@ -1,16 +1,16 @@
 import io
+import os
 import json
+import pytest
 import shutil
 import zipfile
 import tarfile
 import subprocess
 from pathlib import Path
 
-import pytest
 from werkzeug.wrappers import Response
 
 from .base import ModuleTestBase
-from bbot.errors import ValidationError
 from bbot.modules.base import BaseModule
 from bbot.scanner.preset import Preset
 from bbot.test.bbot_fixtures import bbot_test_dir
@@ -1380,16 +1380,11 @@ class TestTrufflehog_Verify(ModuleTestBase):
 
 
 class TestTrufflehog_NoVerification(TestTrufflehog_Verify):
-    """With verify off, a credential is checked against nothing and reported as possible."""
+    """With verify off, a credential is checked against nothing and reported as possible, and only_verified is
+    ignored with a warning."""
 
     config_overrides = {
-        "modules": {
-            "trufflehog": {
-                "config": str(TestTrufflehog_Verify.trufflehog_config_path),
-                "verify": False,
-                "only_verified": False,
-            }
-        }
+        "modules": {"trufflehog": {"config": str(TestTrufflehog_Verify.trufflehog_config_path), "verify": False}}
     }
 
     def check(self, module_test, events):
@@ -1397,13 +1392,15 @@ class TestTrufflehog_NoVerification(TestTrufflehog_Verify):
         assert len(findings) == 1, findings
         assert "Possible Secret Found." in findings[0].data["description"]
         assert not self.verification_requests(module_test), "trufflehog checked the credential with verify off"
+        # the scan runs in the module_test fixture, so its log records belong to the setup phase
+        log_text = "\n".join(r.message for r in module_test.caplog.get_records("setup"))
+        assert "only_verified is ignored" in log_text, "Expected a warning that only_verified has no effect"
 
 
-def test_trufflehog_only_verified_needs_verify():
-    """Reporting only verified credentials with verification off is rejected before a scan starts."""
+def test_trufflehog_verify_off_alone_is_valid():
+    """Turning verification off is valid by itself, because each layer of config is validated without the others."""
     preset = Preset(modules=["trufflehog"], config={"modules": {"trufflehog": {"verify": False}}})
-    with pytest.raises(ValidationError, match="only_verified needs verify"):
-        preset.validate()
+    preset.validate()
 
 
 class TestTrufflehog_RAWText(ModuleTestBase):
@@ -1548,3 +1545,42 @@ class TestTrufflehog_CollapseDuplicatesRawText(ModuleTestBase):
         assert all(f.data.get("host") == "127.0.0.1" for f in findings), (
             f"findings must inherit the download host, got {[f.data.get('host') for f in findings]}"
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "api_key", ["test-deleted-forks-token", ["test-deleted-forks-token", "test-deleted-forks-token-2"]]
+)
+async def test_trufflehog_deleted_forks_token_via_env(api_key):
+    """trufflehog gets its GitHub token from its environment, never from its command line, when scanning deleted forks.
+    A list-valued api_key gives it the first key."""
+    from bbot.scanner import Scanner
+
+    token = "test-deleted-forks-token"
+    scan = Scanner(
+        "github.com",
+        modules=["trufflehog"],
+        config={"modules": {"trufflehog": {"deleted_forks": True}, "github_org": {"api_key": api_key}}},
+    )
+    await scan._prep()
+    module = scan.modules["trufflehog"]
+
+    runs = []
+
+    async def fake_run_process_live(command, **kwargs):
+        runs.append(([str(c) for c in command], kwargs.get("env") or {}))
+        return
+        yield
+
+    module.run_process_live = fake_run_process_live
+    async for _ in module.execute_trufflehog("github-experimental", "https://github.com/blacklanternsecurity/bbot"):
+        pass
+
+    assert runs, "trufflehog was never run"
+    command, env = runs[0]
+    assert "github-experimental" in command
+    assert not any(arg.startswith("--token") for arg in command), f"--token on trufflehog's command line: {command}"
+    assert not any(token in arg for arg in command), f"token on trufflehog's command line: {command}"
+    assert env.get("GITHUB_TOKEN") == token
+    assert env.get("PATH") == os.environ.get("PATH"), "trufflehog didn't inherit the operator's environment"
+    await scan._cleanup()

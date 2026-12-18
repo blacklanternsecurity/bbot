@@ -157,7 +157,7 @@ config:
 
 ...or on the command line:
 ```bash
-bbot -t evilcorp.com -om discord -c modules.discord.webhook_url=https://discord.com/api/webhooks/1234/deadbeef -c modules.discord.event_types=["STORAGE_BUCKET","FINDING"]
+bbot -t evilcorp.com -om discord -c modules.discord.webhook_url=https://discord.com/api/webhooks/1234/deadbeef modules.discord.event_types=["STORAGE_BUCKET","FINDING"]
 ```
 
 You can also filter on the severity of `FINDING` events by setting `min_severity`:

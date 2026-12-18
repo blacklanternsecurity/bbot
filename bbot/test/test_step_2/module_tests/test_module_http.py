@@ -74,6 +74,10 @@ class TestHTTPBase(ModuleTestBase):
         # The http module encodes host:port into the filename with a dot separator.
         saved_response = module_test.scan.home / "http_responses" / f"127.0.0.1.{HTTPSERVER_PORT}[slash]url.txt"
         assert saved_response.is_file(), "Failed to save raw http response"
+        # a visited URL's context names the URL, and the port it was reached through, as plain text
+        url_contexts = {e.discovery_context for e in events if e.type == "URL"}
+        assert f"http visited {HTTPSERVER_URL}/url and got status code 200" in url_contexts
+        assert f"http visited {HTTPSERVER_HOSTPORT} and got status code 200 at {HTTPSERVER_URL}/" in url_contexts
 
 
 class TestHTTP_404(ModuleTestBase):
