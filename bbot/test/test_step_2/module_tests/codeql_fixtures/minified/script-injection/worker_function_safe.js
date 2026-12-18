@@ -1,0 +1,1 @@
+function workerMain(){self.onmessage=function(e){new Function(e.data)()}}var runner=new Worker(URL.createObjectURL(new Blob(["("+workerMain+")()"])));runner.postMessage("postMessage('ready')");

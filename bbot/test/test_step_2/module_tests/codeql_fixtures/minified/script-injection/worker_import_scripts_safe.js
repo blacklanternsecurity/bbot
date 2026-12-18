@@ -1,0 +1,1 @@
+var workerUrl=URL.createObjectURL(new Blob(["(",function(){self.addEventListener("message",(function(t){"string"==typeof t.data&&(t.data.indexOf("https://")>-1||t.data.indexOf("http://")>-1)&&importScripts(t.data)}))}.toString(),")()"],{type:"application/javascript"})),detector=new Worker(workerUrl);detector.postMessage(document.currentScript.src+"?worker");
