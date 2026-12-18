@@ -1,0 +1,1 @@
+var loader=new Worker("/worker.js");window.addEventListener("message",(function(e){loader.postMessage(e.data)}));

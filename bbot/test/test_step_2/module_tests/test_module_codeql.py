@@ -155,6 +155,43 @@ class TestCodeQLScriptCopies(ModuleTestBase):
         assert hosts == ["127.0.0.1", "localhost"], hosts
 
 
+# a page that starts a worker from a URL and either sends it a script URL of its own, or passes it any window's message
+WORKER_PAGE = """<html><body><script>
+var loader = new Worker("/worker.js");
+{send}
+</script></body></html>"""
+# the worker, which loads the script URLs it's sent
+WORKER_JS = "self.onmessage = function (event) { importScripts(event.data); };"
+
+
+class TestCodeQLWorkerScripts(ModuleTestBase):
+    """A script the browser runs as the page's worker gets only the page's messages: a finding only when the page passes
+    it other windows' messages"""
+
+    pytestmark = pytest.mark.browser
+    targets = [f"{HTTPSERVER_URL}/own", f"{HTTPSERVER_URL}/relayed"]
+    modules_overrides = ["http", "codeql"]
+    config_overrides = {"web": {"enable_browser": True}}
+
+    async def setup_after_prep(self, module_test):
+        sends = {
+            "/own": 'loader.postMessage("/lib.js");',
+            "/relayed": 'window.addEventListener("message", function (event) { loader.postMessage(event.data); });',
+        }
+        for uri, send in sends.items():
+            module_test.set_expect_requests(
+                {"uri": uri}, {"response_data": WORKER_PAGE.format(send=send), "content_type": "text/html"}
+            )
+        for uri, script in (("/worker.js", WORKER_JS), ("/lib.js", "1;")):
+            module_test.set_expect_requests(
+                {"uri": uri}, {"response_data": script, "content_type": "application/javascript"}
+            )
+
+    def check(self, module_test, events):
+        findings = [e for e in events if e.type == "FINDING" and str(e.module) == "codeql"]
+        assert [f.data["url"] for f in findings] == [f"{HTTPSERVER_URL}/relayed"], [f.data for f in findings]
+
+
 # a page that replaces itself with what it fetches from a path the fragment picks; once loaded, its script is gone
 SELF_WRITING_PAGE = """<html><head><title>codeql test</title></head><body><script>
 var xhr = new XMLHttpRequest();
