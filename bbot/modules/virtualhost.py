@@ -195,7 +195,7 @@ class virtualhost(BaseModule):
                     skip_dns_host=True,
                 )
 
-            # Phase 4: Obtain subject alternate names from certicate and analyze them
+            # Phase 4: Obtain subject alternate names from certificate and analyze them
             if self.config.get("certificate_sans", False):
                 self.verbose(f"=== Starting certificate SAN analysis on {normalized_url} ===")
                 if is_https:

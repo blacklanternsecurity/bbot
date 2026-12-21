@@ -14,7 +14,7 @@ class TestGithub_Usersearch(ModuleTestBase):
                     node {
                         ... on User {
                           login
-                          # bio Commented out as user can add arbritrary domains to their bio
+                          # bio Commented out as user can add arbitrary domains to their bio
                           email # Email is verified by github
                           websiteUrl # Website is not verified by github
                         }
@@ -33,7 +33,7 @@ class TestGithub_Usersearch(ModuleTestBase):
                     node {
                         ... on User {
                           login
-                          # bio Commented out as user can add arbritrary domains to their bio
+                          # bio Commented out as user can add arbitrary domains to their bio
                           email # Email is verified by github
                           websiteUrl # Website is not verified by github
                         }

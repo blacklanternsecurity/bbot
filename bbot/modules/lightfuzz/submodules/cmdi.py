@@ -92,7 +92,7 @@ class cmdi(BaseLightfuzz):
                     continue
                 if p == "AAAA":
                     self.warning(
-                        f"False Postive Probe appears to have been triggered for {self.event.url}, aborting remaining detection"
+                        f"False Positive Probe appears to have been triggered for {self.event.url}, aborting remaining detection"
                     )
                     return
 
