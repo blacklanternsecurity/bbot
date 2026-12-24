@@ -89,6 +89,8 @@ class favicon(BaseModule):
 
     async def handle_event(self, event):
         for icon_url in self.icon_urls(event):
+            if self.scan.blacklisted(icon_url):
+                continue
             r = await self.helpers.request(icon_url, follow_redirects=True)
             if r is None or r.status_code != 200 or not r.content:
                 continue
