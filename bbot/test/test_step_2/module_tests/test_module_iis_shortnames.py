@@ -1,4 +1,6 @@
+import asyncio
 import re
+from types import SimpleNamespace
 
 from .base import ModuleTestBase
 from bbot.test.worker import HTTPSERVER_URL
@@ -129,3 +131,68 @@ class TestIIS_Shortnames_GatewayError(ModuleTestBase):
         for e in events:
             if e.type == "FINDING" and "IIS Shortname" in e.data.get("description", ""):
                 raise AssertionError("IIS Shortname finding should NOT be emitted when gateway errors are present")
+
+
+class TestIIS_Shortnames_BodyError(ModuleTestBase):
+    """The body-error detection branch records its technique instead of None."""
+
+    targets = [HTTPSERVER_URL]
+    modules_overrides = ["http", "iis_shortnames"]
+
+    async def setup_after_prep(self, module_test):
+        module_test.httpserver.no_handler_status_code = 404
+
+        module_test.set_expect_requests(
+            expect_args={"method": "GET", "uri": "/"},
+            respond_args={"response_data": "alive", "status": 200},
+        )
+        expect_args = {"method": "GET", "uri": re.compile(r"^/[A-Za-z0-9]+\*~1\*/a\.aspx$")}
+        respond_args = {"response_data": "<th>Error Code</th><td>0x80070002</td>", "status": 200}
+        module_test.set_expect_requests(expect_args=expect_args, respond_args=respond_args)
+        expect_args = {"method": "GET", "uri": "/*~1*/a.aspx"}
+        respond_args = {"response_data": "<th>Error Code</th><td>0x00000000</td>", "status": 200}
+        module_test.set_expect_requests(expect_args=expect_args, respond_args=respond_args)
+
+    def check(self, module_test, events):
+        findings = [e for e in events if e.type == "FINDING" and "IIS Shortname" in e.data.get("description", "")]
+        assert findings
+        description = findings[0].data["description"]
+        assert "GET (HTTP Body Error Message)" in description
+        assert "None" not in description
+
+
+def test_solve_shortname_recursive_uses_consistent_request_kwargs():
+    from bbot.modules.iis_shortnames import iis_shortnames
+
+    captured = []
+
+    async def request_batch_stream(urls_and_kwargs):
+        for _url, kwargs, _tracker in urls_and_kwargs:
+            captured.append(kwargs)
+        if False:
+            yield None
+
+    class StubModule:
+        helpers = SimpleNamespace(request_batch_stream=request_batch_stream)
+        config = {}
+
+        def debug(self, *args, **kwargs):
+            pass
+
+        def verbose(self, *args, **kwargs):
+            pass
+
+        def warning(self, *args, **kwargs):
+            pass
+
+    class SafetyCounter:
+        counter = 0
+
+    result = asyncio.run(
+        iis_shortnames.solve_shortname_recursive(
+            StubModule(), SafetyCounter(), "GET", "http://127.0.0.1/", "", 400, ["A"], ["Z"]
+        )
+    )
+
+    assert result == []
+    assert captured == [{"method": "GET", "allow_redirects": False, "retries": 2, "timeout": 10}]

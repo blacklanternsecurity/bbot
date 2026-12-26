@@ -48,7 +48,7 @@ class iis_shortnames(BaseModule):
         test_url = f"{target}*~1*/a.aspx"
 
         for method in ["GET", "POST", "OPTIONS", "DEBUG", "HEAD", "TRACE"]:
-            kwargs = {"method": method, "allow_redirects": False, "timeout": 10}
+            kwargs = {"method": method, "allow_redirects": False, "retries": 2, "timeout": 10}
             confirmations = 0
             iterations = 5  # one failed detection is tolerated, as long as its not the first run
             while iterations > 0:
@@ -74,8 +74,8 @@ class iis_shortnames(BaseModule):
                     ):
                         confirmations += 1
                         if confirmations > 3:
-                            detections.append((method, 0, technique))
                             technique = "HTTP Body Error Message"
+                            detections.append((method, 0, technique))
                             break
                 iterations -= 1
                 if confirmations == 0:
@@ -185,7 +185,7 @@ class iis_shortnames(BaseModule):
             wildcard = "*" if extension_mode else "*~1*"
             payload = encode_all(f"{prefix}{c}{wildcard}")
             url = f"{target}{payload}{suffix}"
-            kwargs = {"method": method}
+            kwargs = {"method": method, "allow_redirects": False, "retries": 2, "timeout": 10}
             urls_and_kwargs.append((url, kwargs, c))
 
         async for url, response, c in self.helpers.request_batch_stream(urls_and_kwargs):
