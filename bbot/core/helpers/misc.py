@@ -2027,9 +2027,12 @@ def human_timedelta(d):
         >>> human_timedelta(elapsed_time)
         '2 hours, 30 minutes, 15 seconds'
     """
-    hours, remainder = divmod(d.seconds, 3600)
+    days, remainder = divmod(int(d.total_seconds()), 86400)
+    hours, remainder = divmod(remainder, 3600)
     minutes, seconds = divmod(remainder, 60)
     result = []
+    if days:
+        result.append(f"{days:,} day" + ("s" if days > 1 else ""))
     if hours:
         result.append(f"{hours:,} hour" + ("s" if hours > 1 else ""))
     if minutes:
