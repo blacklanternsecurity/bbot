@@ -1470,3 +1470,103 @@ async def test_asn_helper_circuit_breaker_resets_on_success(bbot_scanner, monkey
     assert result["asn"] == 15169
     assert asn_helper._consecutive_failures == 0
     assert not asn_helper._circuit_broken
+
+
+def test_smart_encode_punycode_fast_path(helpers):
+    # Pure ASCII, including uppercase, is returned unchanged.
+    assert helpers.smart_encode_punycode("") == ""
+    assert helpers.smart_encode_punycode("evilcorp.com") == "evilcorp.com"
+    assert helpers.smart_encode_punycode("EVILCORP.COM") == "EVILCORP.COM"
+    assert helpers.smart_encode_punycode("Example.COM") == "Example.COM"
+    assert helpers.smart_encode_punycode("http://EXAMPLE.com:80/Path") == "http://EXAMPLE.com:80/Path"
+    assert helpers.smart_encode_punycode("bob_smith@EXAMPLE.com") == "bob_smith@EXAMPLE.com"
+    assert helpers.smart_encode_punycode("ftp://User:Pass@My-FTP.com/My-File.csv") == (
+        "ftp://User:Pass@My-FTP.com/My-File.csv"
+    )
+    assert helpers.smart_encode_punycode("[::1]") == "[::1]"
+    assert helpers.smart_encode_punycode("[0:0:0:0:0:0:0:1]") == "[0:0:0:0:0:0:0:1]"
+    assert helpers.smart_encode_punycode("[FE80::1%eth0]") == "[FE80::1%eth0]"
+
+    # Already-punycoded labels are ASCII and stay unchanged.
+    assert helpers.smart_encode_punycode("xn--eckwd4c7c.xn--zckzah") == "xn--eckwd4c7c.xn--zckzah"
+    assert helpers.smart_encode_punycode("XN--ECKWD4C7C.XN--ZCKZAH") == "XN--ECKWD4C7C.XN--ZCKZAH"
+
+    # Unicode / IDN domains, including URLs, ports, auth, and paths.
+    assert helpers.smart_encode_punycode("ドメイン.テスト") == "xn--eckwd4c7c.xn--zckzah"
+    assert helpers.smart_encode_punycode("http://ドメイン.テスト:80/Path") == "http://xn--eckwd4c7c.xn--zckzah:80/Path"
+    assert helpers.smart_encode_punycode("bob_smith@ドメイン.テスト") == "bob_smith@xn--eckwd4c7c.xn--zckzah"
+    assert helpers.smart_encode_punycode("ftp://user:pass@ドメイン.テスト/File.csv") == (
+        "ftp://user:pass@xn--eckwd4c7c.xn--zckzah/File.csv"
+    )
+    assert helpers.smart_encode_punycode("https://user:p@ドメイン.テスト:8443/a?b=c") == (
+        "https://user:p@xn--eckwd4c7c.xn--zckzah:8443/a?b=c"
+    )
+    assert helpers.smart_encode_punycode("café.com") == "xn--caf-dma.com"
+    assert helpers.smart_encode_punycode("straße.de") == "xn--strae-oqa.de"
+    assert helpers.smart_encode_punycode("xn--eckwd4c7c.テスト") == "xn--eckwd4c7c.xn--zckzah"
+
+    # Non-ASCII separators are not treated as ASCII.
+    assert helpers.smart_encode_punycode("a\u3002b.com") == "a.b.com"
+    assert helpers.smart_encode_punycode("ドメイン。テスト") == "xn--eckwd4c7c.xn--zckzah"
+
+    # bytes and non-strings keep the existing decoding / string conversion.
+    assert helpers.smart_encode_punycode(b"evilcorp.com") == "evilcorp.com"
+    assert helpers.smart_encode_punycode("ドメイン.テスト".encode()) == "xn--eckwd4c7c.xn--zckzah"
+    assert helpers.smart_encode_punycode(123) == "123"
+    assert helpers.smart_encode_punycode(None) == "None"
+
+
+def test_is_ip_fast_path(helpers):
+    assert helpers.is_ip("127.0.0.1")
+    assert helpers.is_ip("127.0.0.1", version=4)
+    assert not helpers.is_ip("127.0.0.1", version=6)
+    assert helpers.is_ip("dead::beef")
+    assert helpers.is_ip("FE80::1")
+    assert helpers.is_ip("FE80::1", version=6)
+    assert helpers.is_ip("DEAD::BEEF", version=6)
+
+    # CIDR notation is accepted only when networks are included.
+    assert not helpers.is_ip("1.2.3.4/24")
+    assert helpers.is_ip("1.2.3.4/24", include_network=True)
+    assert helpers.is_ip("1.2.3.4/24", include_network=True, version=4)
+    assert not helpers.is_ip("dead::beef/64")
+    assert helpers.is_ip("dead::beef/64", include_network=True)
+    assert helpers.is_ip("dead::beef/64", include_network=True, version=6)
+    assert not helpers.is_ip("dead::beef/64", include_network=True, version=4)
+
+    # IPv6 zone IDs may contain characters outside the IP/CIDR charset.
+    assert helpers.is_ip("fe80::1%eth0")
+    assert helpers.is_ip("fe80::1%eth0", version=6)
+    assert not helpers.is_ip("fe80::1%eth0", version=4)
+    assert helpers.is_ip("fe80::1%25eth0")
+    assert helpers.is_ip("FE80::1%ETH0")
+    assert helpers.is_ip("::1%lo")
+    assert helpers.is_ip("fe80::1%1")
+    assert not helpers.is_ip("fe80::1%eth0/64")
+    assert helpers.is_ip("fe80::1%eth0/64", include_network=True)
+    assert helpers.is_ip("fe80::1%eth0/64", include_network=True, version=6)
+
+    # Hostnames, URLs, bracketed literals, whitespace, and empty strings are not IPs.
+    assert not helpers.is_ip("evilcorp.com")
+    assert not helpers.is_ip("http://1.2.3.4")
+    assert not helpers.is_ip("[::1]")
+    assert not helpers.is_ip("")
+    assert not helpers.is_ip(" 1.2.3.4")
+    assert not helpers.is_ip("1.2.3.4 ")
+    assert not helpers.is_ip("127.0.0.0.1")
+
+    # bytes are not strings, so they skip the cheap reject and stay rejected by ipaddress.
+    assert not helpers.is_ip(b"1.2.3.4")
+    assert not helpers.is_ip(b"dead::beef")
+    assert not helpers.is_ip(b"evilcorp.com")
+
+    # IP objects are not strings, so they skip the cheap reject.
+    assert helpers.is_ip(ipaddress.IPv4Address("8.8.8.8"))
+    assert helpers.is_ip(ipaddress.IPv6Address("::1"))
+    assert helpers.is_ip(ipaddress.ip_address("fe80::1%eth0"))
+    assert not helpers.is_ip(ipaddress.IPv4Network("192.168.0.0/16"))
+    assert helpers.is_ip(ipaddress.IPv4Network("192.168.0.0/16"), include_network=True)
+    assert helpers.is_ip(ipaddress.IPv6Network("fe80::/10"), include_network=True)
+    assert not helpers.is_ip(None)
+    # Integers are accepted by ipaddress as IPv4 addresses.
+    assert helpers.is_ip(12345)

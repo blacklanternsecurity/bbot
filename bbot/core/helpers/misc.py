@@ -616,6 +616,11 @@ def is_ip(d, version=None, include_network=False):
         >>> is_ip('evilcorp.com')
         False
     """
+    # Cheap reject: outside an IPv6 zone ID, IP/CIDR strings only contain hex
+    # digits, '.', ':', '/' and '%'. Zone IDs (after '%') may contain other
+    # characters, so a string that contains '%' is left to ipaddress.
+    if isinstance(d, str) and not _looks_like_ip(d) and "%" not in d:
+        return False
     ip = None
     try:
         ip = cached_ip_address(d)
@@ -1867,6 +1872,11 @@ def smart_encode_punycode(text: str) -> str:
     """
     ドメイン.テスト --> xn--eckwd4c7c.xn--zckzah
     """
+    # ASCII text never needs punycode conversion, and extract_host() rebuilds an
+    # ASCII input unchanged, so return it directly and skip host extraction + idna.
+    if isinstance(text, str) and text.isascii():
+        return text
+
     import idna
 
     host, before, after = extract_host(text)
