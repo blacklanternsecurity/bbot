@@ -64,16 +64,41 @@ class legba(BaseModule):
         version: VersionStr = Field("1.1.1", description="legba version")
 
     deps_ansible = [
+        # legba names its macOS builds "apple-darwin", and publishes none for Intel Macs, where Homebrew has it instead
+        {
+            "name": "Determine legba platform",
+            "set_fact": {
+                "legba_platform": "{{ {'darwin': 'apple-darwin'}.get('#{BBOT_OS_PLATFORM}', '#{BBOT_OS_PLATFORM}') }}-#{BBOT_CPU_ARCH_RUST}",
+                "legba_from_homebrew": "{{ '#{BBOT_OS_PLATFORM}' == 'darwin' and '#{BBOT_CPU_ARCH_RUST}' == 'x86_64' }}",
+            },
+        },
+        {
+            "name": "Install legba (macOS Intel)",
+            "package": {"name": ["legba"], "state": "present"},
+            "when": "legba_from_homebrew | bool",
+        },
         {
             "name": "Download legba",
             "unarchive": {
-                "src": "https://github.com/evilsocket/legba/releases/download/#{BBOT_MODULES_LEGBA_VERSION}/legba-#{BBOT_MODULES_LEGBA_VERSION}-#{BBOT_OS}-#{BBOT_CPU_ARCH_RUST}.tar.gz",
+                "src": "https://github.com/evilsocket/legba/releases/download/#{BBOT_MODULES_LEGBA_VERSION}/legba-#{BBOT_MODULES_LEGBA_VERSION}-{{ legba_platform }}.tar.gz",
                 "dest": "#{BBOT_TEMP}",
-                "include": "legba-#{BBOT_MODULES_LEGBA_VERSION}-#{BBOT_OS}-#{BBOT_CPU_ARCH_RUST}/legba",
+                "include": "legba-#{BBOT_MODULES_LEGBA_VERSION}-{{ legba_platform }}/legba",
                 "remote_src": True,
                 "mode": "u+x,g+x,o+x",
             },
-        }
+            "when": "not (legba_from_homebrew | bool)",
+        },
+        # the download above only extracts the binary into BBOT_TEMP; it has to be on BBOT's PATH
+        {
+            "name": "Install legba",
+            "copy": {
+                "src": "#{BBOT_TEMP}/legba-#{BBOT_MODULES_LEGBA_VERSION}-{{ legba_platform }}/legba",
+                "dest": "#{BBOT_TOOLS}/",
+                "mode": "u+x,g+x,o+x",
+                "remote_src": True,
+            },
+            "when": "not (legba_from_homebrew | bool)",
+        },
     ]
 
     async def setup(self):

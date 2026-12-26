@@ -24,7 +24,10 @@ WORKER_PORT_STRIDE = 100
 # The controller's pid. The root conftest.py imports this module in the xdist controller
 # before it starts any workers, so they inherit it.
 RUN_ID = os.environ.setdefault("BBOT_TEST_RUN_ID", str(os.getpid()))
-BASE_BBOT_TEST_DIR = Path(f"/tmp/.bbot_test_{RUN_ID}")
+# Resolved, because BBOT resolves the paths it's given: on macOS /tmp is a symlink to /private/tmp,
+# and an unresolved test dir would never compare equal to BBOT's own paths
+TEST_TMP_DIR = Path("/tmp").resolve()
+BASE_BBOT_TEST_DIR = TEST_TMP_DIR / f".bbot_test_{RUN_ID}"
 # a run's home, its workers' homes, and its shared dir
 _RUN_DIR_REGEX = re.compile(r"^\.bbot_test_(\d+)(?:_gw\d+|_shared)?$")
 
