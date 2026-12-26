@@ -138,3 +138,30 @@ class TestFaviconSameIconAcrossPorts(TestFavicon):
         assert len(technologies) == 1, f"Expected a single default-app event, got {technologies}"
         assert technologies[0].data["technology"] == "default-app"
         assert technologies[0].data["url"] in (f"{HTTPSERVER_URL}/", f"{HTTPSERVER_SSL_URL}/")
+
+
+class TestFaviconBlacklistedIcon(TestFavicon):
+    blacklist = ["blocked-cdn.test"]
+    page = (
+        '<html><head><link rel="icon" href="/static/app.ico">'
+        '<link rel="icon" href="https://blocked-cdn.test/blocked.ico"></head><body>hi</body></html>'
+    )
+    expected = {("linked-app", "/", "/static/app.ico")}
+
+    async def setup_before_prep(self, module_test):
+        await super().setup_before_prep(module_test)
+        self.blocked_requests = []
+
+        async def record_blocked(request):
+            self.blocked_requests.append(str(request.url))
+
+        module_test.blasthttp_mock.add_callback(record_blocked, url="https://blocked-cdn.test/blocked.ico")
+        module_test.blasthttp_mock.add_response(url="https://blocked-cdn.test/blocked.ico", text="blocked")
+
+    async def setup_after_prep(self, module_test):
+        module_test.set_expect_requests({"uri": "/"}, {"response_data": self.page, "content_type": "text/html"})
+        module_test.set_expect_requests({"uri": "/static/app.ico"}, {"response_data": LINKED_ICON})
+
+    def check(self, module_test, events):
+        super().check(module_test, events)
+        assert self.blocked_requests == []
