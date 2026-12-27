@@ -16,7 +16,7 @@ jobs:
       contents: read
       actions: read
       pull-requests: read
-    uses: blacklanternsecurity/release-workflows/.github/workflows/release-check.yml@2c89f8fec9414c1912e66f48f951ebc43d7facd4 # v1.5.1
+    uses: blacklanternsecurity/release-workflows/.github/workflows/release-check.yml@b1532eb51105946a19d449b41d85360879747df6 # v1.6.0
     secrets:
       BLS_RELEASE_PRIVATE_KEY: ${{ secrets.BLS_RELEASE_PRIVATE_KEY }}
     with:
@@ -58,7 +58,7 @@ jobs:
     if: needs.check.outputs.release == 'true'
     permissions:
       contents: read
-    uses: blacklanternsecurity/release-workflows/.github/workflows/docker.yml@2c89f8fec9414c1912e66f48f951ebc43d7facd4 # v1.5.1
+    uses: blacklanternsecurity/release-workflows/.github/workflows/docker.yml@b1532eb51105946a19d449b41d85360879747df6 # v1.6.0
     with:
       image: ${{ github.repository }}
       version: ${{ needs.check.outputs.version }}
@@ -91,7 +91,7 @@ jobs:
     if: needs.check.outputs.release == 'true'
     permissions:
       contents: read
-    uses: blacklanternsecurity/release-workflows/.github/workflows/publish.yml@2c89f8fec9414c1912e66f48f951ebc43d7facd4 # v1.5.1
+    uses: blacklanternsecurity/release-workflows/.github/workflows/publish.yml@b1532eb51105946a19d449b41d85360879747df6 # v1.6.0
     secrets:
       BLS_RELEASE_PRIVATE_KEY: ${{ secrets.BLS_RELEASE_PRIVATE_KEY }}
     with:
