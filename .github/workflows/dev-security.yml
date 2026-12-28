@@ -8,4 +8,4 @@ permissions:
 
 jobs:
   dev-security:
-    uses: blacklanternsecurity/release-workflows/.github/workflows/dev-security.yml@2c89f8fec9414c1912e66f48f951ebc43d7facd4 # v1.5.1
+    uses: blacklanternsecurity/release-workflows/.github/workflows/dev-security.yml@b1532eb51105946a19d449b41d85360879747df6 # v1.6.0
