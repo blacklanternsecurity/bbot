@@ -2,6 +2,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 from bbot.modules.base import BaseModule
+from bbot.test.worker import HTTPSERVER_PORT, HTTPSERVER_URL
 from .base import ModuleTestBase
 
 
@@ -112,3 +113,20 @@ class TestNmap_XMLRedactsSecrets(TestNmap_XML):
         assert self.secret not in nmap_xml
         args = ET.fromstring(nmap_xml).get("args")
         assert args == "bbot -t blacklanternsecurity.com -c modules.trajan.github_token=[REDACTED]"
+
+
+class TestNmap_XMLInvalidChars(ModuleTestBase):
+    """A page title with characters that XML doesn't allow must not cost the whole report."""
+
+    targets = [HTTPSERVER_URL]
+    modules_overrides = ["nmap_xml", "http"]
+
+    async def setup_after_prep(self, module_test):
+        # http_title decodes backslash escapes: "\\b" becomes a backspace and "\\uffff" a noncharacter
+        title = "Index of C:\\backup \x1b[0m \\uffff"
+        module_test.set_expect_requests(respond_args={"response_data": f"<title>{title}</title>"})
+
+    def check(self, module_test, events):
+        nmap_xml = open(module_test.scan.modules["nmap_xml"].output_file).read()
+        port = ET.fromstring(nmap_xml).find(f".//port[@portid='{HTTPSERVER_PORT}']")
+        assert port.find("service").get("product") == r"Index of C:\x08ackup \x1b[0m \xffff"
