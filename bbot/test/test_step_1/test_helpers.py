@@ -1470,3 +1470,15 @@ async def test_asn_helper_circuit_breaker_resets_on_success(bbot_scanner, monkey
     assert result["asn"] == 15169
     assert asn_helper._consecutive_failures == 0
     assert not asn_helper._circuit_broken
+
+
+def test_human_timedelta_days(helpers):
+    assert helpers.human_timedelta(datetime.timedelta(days=1)) == "1 day"
+    assert helpers.human_timedelta(datetime.timedelta(days=2, hours=3)) == "2 days, 3 hours"
+    assert helpers.human_timedelta(datetime.timedelta(days=1, hours=1, minutes=1, seconds=1)) == (
+        "1 day, 1 hour, 1 minute, 1 second"
+    )
+    assert helpers.human_timedelta(datetime.timedelta(hours=23, minutes=59, seconds=59)) == (
+        "23 hours, 59 minutes, 59 seconds"
+    )
+    assert helpers.human_timedelta(datetime.timedelta()) == "0 seconds"
