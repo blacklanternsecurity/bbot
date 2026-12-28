@@ -8,6 +8,16 @@ import ipaddress
 from ..bbot_fixtures import *
 
 
+def test_add_get_params_normalizes_empty_path():
+    from bbot.core.helpers.url import add_get_params
+
+    assert add_get_params("https://evilcorp.com", {"q": "a b"}).geturl() == "https://evilcorp.com/?q=a+b"
+    parsed = add_get_params("https://evilcorp.com?foo=1", {"bar": 2})
+    assert parsed.path == "/"
+    assert parsed.geturl() == "https://evilcorp.com/?foo=1&bar=2"
+    assert add_get_params("https://evilcorp.com/a", {"b": 1}).geturl() == "https://evilcorp.com/a?b=1"
+
+
 @pytest.mark.asyncio
 async def test_helpers_misc(helpers, scan, bbot_scanner, bbot_httpserver):
     ### URL ###
