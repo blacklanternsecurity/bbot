@@ -1,3 +1,4 @@
+import re
 import sys
 from xml.dom import minidom
 from datetime import datetime
@@ -6,6 +7,9 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 
 from bbot import __version__
 from bbot.modules.output.base import BaseOutputModule
+
+# everything outside the XML 1.0 "Char" range
+invalid_xml_char_regex = re.compile(r"[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
 class NmapHost:
@@ -156,6 +160,11 @@ class Nmap_XML(BaseOutputModule):
 
         # make backup of the file
         self.helpers.backup_file(self.output_file)
+
+        # Page titles and banners can hold characters that XML doesn't allow, even escaped
+        for element in nmaprun.iter():
+            for name, value in element.items():
+                element.set(name, invalid_xml_char_regex.sub(lambda m: f"\\x{ord(m.group()):02x}", value))
 
         # Pretty-format the XML
         rough_string = tostring(nmaprun, encoding="utf-8")
