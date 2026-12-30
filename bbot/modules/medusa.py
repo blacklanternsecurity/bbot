@@ -75,11 +75,18 @@ class medusa(BaseModule):
                 "cmd": "autoreconf -f -i",
             },
         },
+        # Homebrew keeps OpenSSL out of the compiler's default search paths
+        {
+            "name": "Build medusa: find OpenSSL (macOS)",
+            "command": "brew --prefix openssl",
+            "register": "medusa_openssl",
+            "when": "ansible_facts['os_family'] == 'Darwin'",
+        },
         {
             "name": "Build medusa: configure",
             "command": {
                 "chdir": "#{BBOT_TEMP}/medusa/workdir",
-                "cmd": "./configure --prefix=#{BBOT_TEMP}/medusa/build",
+                "cmd": "./configure --prefix=#{BBOT_TEMP}/medusa/build{{ ' --with-ssl=' ~ medusa_openssl.stdout if medusa_openssl.stdout is defined else '' }}",
             },
         },
         {

@@ -68,14 +68,14 @@ def test_worker_count_falls_back_to_cpus_when_memory_unknown():
 
 
 def test_cpu_count_prefers_affinity():
-    with patch("os.sched_getaffinity", return_value={0, 1}):
+    with patch("os.sched_getaffinity", return_value={0, 1}, create=True):
         assert cpu_count() == 2
 
 
 def test_cpu_count_falls_back_without_affinity():
-    with patch("os.sched_getaffinity", side_effect=AttributeError):
+    with patch("os.sched_getaffinity", side_effect=AttributeError, create=True):
         with patch("os.cpu_count", return_value=12):
             assert cpu_count() == 12
-    with patch("os.sched_getaffinity", side_effect=AttributeError):
+    with patch("os.sched_getaffinity", side_effect=AttributeError, create=True):
         with patch("os.cpu_count", return_value=None):
             assert cpu_count() == 1

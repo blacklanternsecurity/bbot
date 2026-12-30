@@ -1,3 +1,4 @@
+import os
 import json
 import ipaddress
 from contextlib import suppress
@@ -79,13 +80,18 @@ class portscan(BaseModule):
         self.syn_scanned = self.helpers.make_target(acl_mode=True)
         self.ping_scanned = self.helpers.make_target(acl_mode=True)
         self.prep_blacklist()
-        self.helpers.depsinstaller.ensure_root(message="Masscan requires root privileges")
+        self.sudo = self.needs_root()
+        if self.sudo:
+            message = "Masscan requires root privileges"
+            if self.helpers.os_platform() == "darwin":
+                message += f" (or, on macOS, read/write access to {self.macos_bpf_device}, e.g. with Wireshark's ChmodBPF: brew install --cask wireshark-chmodbpf)"
+            self.helpers.depsinstaller.ensure_root(message=message)
         # check if we're set up for IPv6
         self.ipv6_support = True
         dry_run_command = self._build_masscan_command(target_file=self.helpers.tempfile(["::1"], pipe=False), wait=0)
         ipv6_result = await self.run_process(
             dry_run_command,
-            sudo=True,
+            sudo=self.sudo,
             _log_stderr=False,
         )
         if ipv6_result is None:
@@ -94,6 +100,15 @@ class portscan(BaseModule):
         if returncode and "failed to detect IPv6 address" in ipv6_result.stderr:
             self.warning("It looks like you are not set up for IPv6. IPv6 targets will not be scanned.")
             self.ipv6_support = False
+        return True
+
+    # masscan sends and sniffs raw packets. On macOS it does that through the BPF devices, which
+    # don't need root if the user can open them, as with Wireshark's ChmodBPF (the access_bpf group)
+    macos_bpf_device = "/dev/bpf0"
+
+    def needs_root(self):
+        if self.helpers.os_platform() == "darwin":
+            return not os.access(self.macos_bpf_device, os.R_OK | os.W_OK)
         return True
 
     def would_skip(self, event):
@@ -138,7 +153,7 @@ class portscan(BaseModule):
         stats_file = self.helpers.tempfile_tail(callback=self.log_masscan_status)
         try:
             with open(stats_file, "w") as stats_fh:
-                async for line in self.run_process_live(command, sudo=True, stderr=stats_fh):
+                async for line in self.run_process_live(command, sudo=self.sudo, stderr=stats_fh):
                     for ip, port in self.parse_json_line(line):
                         parent_events = correlator.search(str(ip))
                         # masscan gets the occasional junk result. this is harmless and

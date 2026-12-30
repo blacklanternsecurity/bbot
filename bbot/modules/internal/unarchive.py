@@ -18,15 +18,18 @@ class unarchive(BaseInternalModule):
 
     async def setup(self):
         self.ignore_compressions = ["application/java-archive", "application/vnd.android.package-archive"]
+        # these commands and the listing parser below expect GNU tar. macOS ships bsdtar, so BBOT
+        # installs GNU tar there as a core dependency, under the name gtar
+        self.tar = "gtar" if self.helpers.os_platform() == "darwin" else "tar"
         self.compression_methods = {
             "zip": ["7z", "x", "-aoa", "{filename}", "-o{extract_dir}/"],
-            "bzip2": ["tar", "--overwrite", "-xvjf", "{filename}", "-C", "{extract_dir}/"],
-            "xz": ["tar", "--overwrite", "-xvJf", "{filename}", "-C", "{extract_dir}/"],
+            "bzip2": [self.tar, "--overwrite", "-xvjf", "{filename}", "-C", "{extract_dir}/"],
+            "xz": [self.tar, "--overwrite", "-xvJf", "{filename}", "-C", "{extract_dir}/"],
             "7z": ["7z", "x", "-aoa", "{filename}", "-o{extract_dir}/"],
             # "rar": ["7z", "x", "-aoa", "{filename}", "-o{extract_dir}/"],
             # "lzma": ["7z", "x", "-aoa", "{filename}", "-o{extract_dir}/"],
-            "tar": ["tar", "--overwrite", "-xvf", "{filename}", "-C", "{extract_dir}/"],
-            "gzip": ["tar", "--overwrite", "-xvzf", "{filename}", "-C", "{extract_dir}/"],
+            "tar": [self.tar, "--overwrite", "-xvf", "{filename}", "-C", "{extract_dir}/"],
+            "gzip": [self.tar, "--overwrite", "-xvzf", "{filename}", "-C", "{extract_dir}/"],
         }
         return True
 
@@ -140,10 +143,10 @@ class unarchive(BaseInternalModule):
                 )
                 return False
         else:
-            result = await self.run_process(["tar", "-tf", str(path)])
+            result = await self.run_process([self.tar, "-tf", str(path)])
             entries = result.stdout.splitlines()
             # reject symlink/hardlink entries via verbose listing
-            verbose = await self.run_process(["tar", "-tvf", str(path)])
+            verbose = await self.run_process([self.tar, "-tvf", str(path)])
             declared_size = 0
             for line in verbose.stdout.splitlines():
                 if line and line[0] in ("l", "h"):

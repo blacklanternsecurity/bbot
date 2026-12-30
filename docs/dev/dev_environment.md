@@ -23,6 +23,8 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 
 # install pip dependencies
 uv sync --group dev
+# (on macOS, use Python 3.13 and build blasthttp against Homebrew's OpenSSL; see Getting Started)
+# OPENSSL_DIR="$(brew --prefix openssl@3)" uv sync --python 3.13 --group dev
 # install pre-commit hooks
 uv run pre-commit install
 

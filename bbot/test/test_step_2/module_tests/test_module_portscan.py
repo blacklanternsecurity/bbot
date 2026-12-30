@@ -304,3 +304,24 @@ class TestPortscanRangeLast(TestPortscan):
     def check(self, module_test, events):
         assert "8.8.4.5/32" in self.syn_scanned
         super().check(module_test, events)
+
+
+def test_portscan_needs_root(monkeypatch):
+    """masscan always runs with sudo on Linux. On macOS, it only needs root when it can't open the BPF devices."""
+    from types import SimpleNamespace
+    from bbot.modules import portscan as portscan_module
+
+    module = SimpleNamespace(helpers=SimpleNamespace(), macos_bpf_device=portscan_module.portscan.macos_bpf_device)
+    needs_root = portscan_module.portscan.needs_root
+    accessible = set()
+    monkeypatch.setattr(portscan_module.os, "access", lambda path, mode: path in accessible)
+
+    module.helpers.os_platform = lambda: "linux"
+    assert needs_root(module) is True
+    accessible.add("/dev/bpf0")
+    assert needs_root(module) is True
+
+    module.helpers.os_platform = lambda: "darwin"
+    assert needs_root(module) is False
+    accessible.clear()
+    assert needs_root(module) is True
