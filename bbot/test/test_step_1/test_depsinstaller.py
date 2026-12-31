@@ -476,3 +476,30 @@ def test_sql_modules_request_sqlalchemy_asyncio_extra():
             f"{module_name}.deps_pip must pull in greenlet "
             f"(via sqlmodel[asyncio] or an explicit greenlet dep), got {deps_pip}"
         )
+
+
+@pytest.mark.asyncio
+async def test_depsinstaller_disable_skips_core_deps(monkeypatch, tmp_path):
+    """deps.behavior='disable' (--no-deps) must skip install_core_deps and ensure_root even on an empty cache."""
+    from bbot.scanner import Scanner
+
+    scan = Scanner("127.0.0.1", config={"deps": {"behavior": "disable"}})
+    installer = scan.helpers.depsinstaller
+    empty_cache = tmp_path / "empty_cache"
+    empty_cache.mkdir()
+    monkeypatch.setattr(installer.parent_helper, "cache_dir", empty_cache)
+
+    assert not installer._core_deps_cached()
+
+    async def fail_core_deps(*args, **kwargs):
+        raise AssertionError("install_core_deps should not be called when deps.behavior is 'disable'")
+
+    def fail_ensure_root(*args, **kwargs):
+        raise AssertionError("ensure_root should not be called when deps.behavior is 'disable'")
+
+    monkeypatch.setattr(installer, "install_core_deps", fail_core_deps)
+    monkeypatch.setattr(installer, "ensure_root", fail_ensure_root)
+
+    succeeded, failed = await installer.install("mod_b", "mod_a")
+    assert succeeded == ["mod_a", "mod_b"]
+    assert failed == []

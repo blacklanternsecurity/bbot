@@ -168,6 +168,8 @@ class DepsInstaller:
         self._batch_installed = set()
 
     async def install(self, *modules):
+        if self.deps_behavior == "disable":
+            return sorted(modules), []
         # Concurrent scans (notably xdist workers) share the deps dir, so serialize
         # installs across processes: without this they race on the same files and
         # each pays the full install anyway.
@@ -207,6 +209,8 @@ class DepsInstaller:
         # retry_failed only revisits modules recorded as failed; the loop below already
         # declines on any status that is not True, so it is safe on this path.
         # force_install reinstalls regardless of status, so it can never skip the lock.
+        if self.deps_behavior == "disable":
+            return sorted(modules), []
         if self.deps_behavior == "force_install":
             return None
         if not self._core_deps_cached():
