@@ -1,10 +1,10 @@
 import re
+import json
 import bisect
 from collections import Counter, defaultdict
 from datetime import datetime
 from urllib.parse import parse_qs, urlparse, urlunparse
 
-import orjson
 from cachetools import LRUCache
 
 from bbot.core.helpers.misc import get_file_extension
@@ -16,7 +16,7 @@ from bbot.core.config.models import BaseModuleConfig, Field
 
 def _parse_cdx_response(text):
     """Parse CDX JSON response text into a URL list. Designed to run in a separate process."""
-    j = orjson.loads(text)
+    j = json.loads(text)
     if not isinstance(j, list):
         return None
     return [result[0] for result in j[1:] if result]

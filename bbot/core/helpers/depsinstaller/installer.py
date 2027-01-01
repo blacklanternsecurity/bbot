@@ -4,7 +4,6 @@ import stat
 import json
 import fcntl
 import mmh3
-import orjson
 import shutil
 import getpass
 import logging
@@ -232,7 +231,7 @@ class DepsInstaller:
         return succeeded, []
 
     def _core_deps_cached(self):
-        core_deps_hash = str(mmh3.hash(orjson.dumps(self.CORE_DEPS, option=orjson.OPT_SORT_KEYS)))
+        core_deps_hash = str(mmh3.hash(json.dumps(self.CORE_DEPS, sort_keys=True)))
         return (self.parent_helper.cache_dir / core_deps_hash).exists()
 
     def _module_hash(self, preloaded):
@@ -716,7 +715,7 @@ class DepsInstaller:
 
     async def install_core_deps(self):
         # skip if we've already successfully installed core deps for this definition
-        core_deps_hash = str(mmh3.hash(orjson.dumps(self.CORE_DEPS, option=orjson.OPT_SORT_KEYS)))
+        core_deps_hash = str(mmh3.hash(json.dumps(self.CORE_DEPS, sort_keys=True)))
         core_deps_cache_file = self.parent_helper.cache_dir / core_deps_hash
         if core_deps_cache_file.exists():
             log.debug("Skipping core dependency installation (cache hit)")

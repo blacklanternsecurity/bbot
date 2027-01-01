@@ -1,9 +1,12 @@
+import json
 import time
 import threading
 import subprocess
 from types import SimpleNamespace
 from itertools import chain
 from importlib.metadata import version as installed_version
+
+import mmh3
 
 from ..bbot_fixtures import *
 
@@ -215,7 +218,7 @@ async def test_depsinstaller_batch_covers_satisfied_deps(monkeypatch, bbot_scann
     # distinct specs so the two modules hash differently; both are already installed,
     # which is precisely the case the batch pass used to leave uncovered
     shared_modules = ["deps_batch_a", "deps_batch_b"]
-    shared_specs = {"deps_batch_a": "pydantic", "deps_batch_b": "orjson"}
+    shared_specs = {"deps_batch_a": "pydantic", "deps_batch_b": "idna"}
     constrained_module = "deps_batch_constrained"
     for module_name in shared_modules:
         preloaded[module_name] = {
@@ -246,7 +249,7 @@ async def test_depsinstaller_batch_covers_satisfied_deps(monkeypatch, bbot_scann
         assert not failed
         assert succeeded == sorted(shared_modules)
         # one resolver pass covers both modules; neither may add a subprocess of its own
-        assert pip_installs == [["pydantic", "orjson"]]
+        assert pip_installs == [["pydantic", "idna"]]
 
         # a spec shared with a module carrying custom constraints must still be resolved
         # against those constraints, so the batch may not claim it
@@ -258,12 +261,30 @@ async def test_depsinstaller_batch_covers_satisfied_deps(monkeypatch, bbot_scann
         succeeded, failed = await installer.install(*shared_modules, constrained_module)
         assert not failed
         assert succeeded == sorted([*shared_modules, constrained_module])
-        # pydantic is claimed by the constrained module, so only orjson may be covered
-        assert installer._batch_installed == {"orjson"}
+        # pydantic is claimed by the constrained module, so only idna may be covered
+        assert installer._batch_installed == {"idna"}
         assert ["pydantic"] in pip_installs
     finally:
         for module_name in (*shared_modules, constrained_module):
             preloaded.pop(module_name, None)
+        await scan._cleanup()
+
+
+@pytest.mark.asyncio
+async def test_depsinstaller_core_deps_cache_uses_sorted_stdlib_json(monkeypatch, bbot_scanner):
+    """The core-deps cache key comes from stdlib JSON with sorted keys."""
+    scan = bbot_scanner("127.0.0.1")
+    await scan._prep()
+    installer = scan.helpers.depsinstaller
+    core_deps_hash = str(mmh3.hash(json.dumps(installer.CORE_DEPS, sort_keys=True)))
+    cache_file = scan.helpers.cache_dir / core_deps_hash
+    cache_file.unlink(missing_ok=True)
+    try:
+        assert installer._core_deps_cached() is False
+        cache_file.touch()
+        assert installer._core_deps_cached() is True
+    finally:
+        cache_file.unlink(missing_ok=True)
         await scan._cleanup()
 
 
