@@ -1,3 +1,4 @@
+import json
 import stat
 import tempfile
 
@@ -1217,8 +1218,6 @@ scan_name: bbot_test
 async def test_preset_serialization(clean_default_config):
     preset = Preset("192.168.1.1")
     preset = preset.validate().bake()
-
-    import orjson as json
 
     preset_dict = preset.to_dict(include_target=True)
     print(preset_dict)
