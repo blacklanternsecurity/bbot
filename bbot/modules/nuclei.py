@@ -26,7 +26,7 @@ class nuclei(BaseModule):
     }
 
     class Config(BaseModuleConfig):
-        version: VersionStr = Field("3.11.1", description="nuclei version")
+        version: VersionStr = Field("3.12.0", description="nuclei version")
         tags: str = Field("", description="execute a subset of templates that contain the provided tags")
         templates: str = Field("", description="template or template directory paths to include in the scan")
         severity: str = Field("", description="Filter based on severity field available in the template.")
